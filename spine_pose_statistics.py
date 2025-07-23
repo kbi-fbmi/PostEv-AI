@@ -16,7 +16,6 @@ import numpy as np
 from ultralytics import YOLO
 from spinepose import SpinePoseEstimator
 import warnings
-import re
 import csv
 
 # CONSTANTS
@@ -53,22 +52,6 @@ def rename_file(file_name: str, file_addition: str) -> str:
     f_out = f_root + file_addition + f_ext
     
     return f_out
-
-
-def get_ground_truth_angle(filename: str) -> float | None:
-    '''Extracts the ground truth angle from the filename.
-
-    Args:
-        filename (str): The name of the file (e.g., ...ang_00.png).
-
-    Returns:
-        float | None: The extracted angle as a float, or None if not found.
-    '''
-    match = re.search(r'ang_(\d+)', filename)
-    if match:
-        return float(match.group(1))
-    print(f"Warning: Could not extract ground truth angle from {filename}.")
-    return None
 
 
 def write_statistics_report(results: list[dict], output_dir: str) -> None:
@@ -533,11 +516,16 @@ def find_green_points(img: np.ndarray) -> np.ndarray:
     
     for contour in contours:
         m = cv2.moments(contour)
+        if m['m00'] == 0: continue # Skip contours with no area
         cx = int(m['m10'] / m['m00'])
         cy = int(m['m01'] / m['m00'])
 
         results.append([cx, cy])
     
+    # MODIFIED: Ensure points are sorted top-to-bottom based on y-coordinate
+    if results:
+        results.sort(key=lambda p: p[1])
+
     return np.array(results)
 
 
@@ -580,6 +568,8 @@ if __name__ == "__main__":
         
         # Initialize a dictionary for the current image's stats
         current_image_data = {'filename': filename}
+        # MODIFIED: ground_truth_angle is initialized to None. It will be set later if green points are found.
+        ground_truth_angle = None
 
         # Get current image path and read it
         img_path = os.path.join(input_dir, filename)
@@ -588,11 +578,6 @@ if __name__ == "__main__":
             print(f"Warning: Could not read image {filename}. Skipping.")
             continue
         
-        # Get ground truth angle from filename
-        ground_truth_angle = get_ground_truth_angle(filename)
-        if ground_truth_angle is not None:
-            current_image_data['ground_truth_angle'] = ground_truth_angle
-
         # Get blurred face version
         blurred_img = blur_face(img, model_face, confidence_face)
         
@@ -602,6 +587,27 @@ if __name__ == "__main__":
         floor_proj = np.array([spine_points['l5'][0], spine_points['ankles'][1]])
         # Update dict
         spine_points.update({'floor': floor_proj})
+
+        # --- MODIFIED: Ground Truth Detection moved up ---
+        # First, try to find green points to establish the ground truth angle for this image.
+        green_points_detected = find_green_points(blurred_img)
+        green_img1, green_img2 = None, None # Initialize image variables
+        if len(green_points_detected) >= 2:
+            print("Green ground truth markers detected.")
+            # Assume first point is L5 (lower) and second is C7 (higher) after sorting in find_green_points
+            green_l5, green_c7 = green_points_detected[0], green_points_detected[1]
+            green_floor = np.array([green_l5[0], spine_points['ankles'][1]])
+            green_points = {'c7': green_c7, 'l5' : green_l5, 'ankles' : spine_points['ankles'], 'floor' : green_floor}
+            
+            green_img1, green_ankles_angle = draw_angle_pose(blurred_img, green_points, 'c7', 'l5', 'ankles')
+            current_image_data['green_ankles_angle'] = green_ankles_angle
+            
+            green_img2, green_floor_angle = draw_angle_pose(blurred_img, green_points, 'c7', 'l5', 'floor')
+            current_image_data['green_floor_angle'] = green_floor_angle
+            
+            # This is the new ground truth
+            ground_truth_angle = green_floor_angle
+            current_image_data['ground_truth_angle'] = ground_truth_angle
 
         # Confirm image is a side pose
         is_side = confirm_side_pose(spine_points)
@@ -619,7 +625,7 @@ if __name__ == "__main__":
             equiv_floor = np.array([equiv_point_l5[0], spine_points['ankles'][1]])
             spine_points.update({'newc7': closest_point_c7, 'newl5' : closest_point_l5, 'new_floor' : new_floor, 'equivl5' : equiv_point_l5, 'equiv_floor' : equiv_floor})
 
-            # MODIFIED: Capture angle from function return
+            # Calculate angles and errors using the (potentially available) ground_truth_angle
             side_img1, angle = draw_angle_pose(blurred_img, spine_points, 'newc7', 'newl5', 'ankles')
             current_image_data['indep_ankles_angle'] = angle
             if ground_truth_angle is not None: current_image_data['indep_ankles_error'] = angle - ground_truth_angle
@@ -636,28 +642,14 @@ if __name__ == "__main__":
             current_image_data['equiv_floor_angle'] = angle
             if ground_truth_angle is not None: current_image_data['equiv_floor_error'] = angle - ground_truth_angle
             
-            # Green ground truth
-            green_points_detected = find_green_points(blurred_img)
-            if len(green_points_detected) >= 2:
-                green_c7, green_l5 = green_points_detected[1], green_points_detected[0]
-                green_floor = np.array([green_l5[0], spine_points['ankles'][1]])
-                green_points = {'c7': green_c7, 'l5' : green_l5, 'ankles' : spine_points['ankles'], 'floor' : green_floor}
-                
-                green_img1, angle = draw_angle_pose(blurred_img, green_points, 'c7', 'l5', 'ankles')
-                current_image_data['green_ankles_angle'] = angle
-                if ground_truth_angle is not None: current_image_data['green_ankles_error'] = angle - ground_truth_angle
-                
-                green_img2, angle = draw_angle_pose(blurred_img, green_points, 'c7', 'l5', 'floor')
-                current_image_data['green_floor_angle'] = angle
-                if ground_truth_angle is not None: current_image_data['green_floor_error'] = angle - ground_truth_angle
-                
-                # Side Pose Save (with green points)
-                cv2.imwrite(os.path.join(output_dir, rename_file(filename, 'green_ankles')), green_img1)
-                cv2.imwrite(os.path.join(output_dir, rename_file(filename, 'green_floor')), green_img2)
+            # Save Side Pose images
+            cv2.imwrite(os.path.join(output_dir, rename_file(filename, 'indep_ankles')), side_img1)
+            cv2.imwrite(os.path.join(output_dir, rename_file(filename, 'indep_floor')), side_img2)
+            cv2.imwrite(os.path.join(output_dir, rename_file(filename, 'equiv_ankles')), side_img3)
+            cv2.imwrite(os.path.join(output_dir, rename_file(filename, 'equiv_floor')), side_img4)
 
-        else:
+        else: # Front/Back Pose
             print(f'Front/Back Pose Detected')
-            # MODIFIED: Capture angle from function return
             out_img1, angle = draw_angle_pose(blurred_img, spine_points, 'c7', 'l5', 'ankles')
             current_image_data['front_ankles_angle'] = angle
             if ground_truth_angle is not None: current_image_data['front_ankles_error'] = angle - ground_truth_angle
@@ -666,16 +658,14 @@ if __name__ == "__main__":
             current_image_data['front_floor_angle'] = angle
             if ground_truth_angle is not None: current_image_data['front_floor_error'] = angle - ground_truth_angle
             
-            # Front/Back Pose Save
+            # Save Front/Back Pose images
             cv2.imwrite(os.path.join(output_dir, rename_file(filename, 'front_ankles')), out_img1)
             cv2.imwrite(os.path.join(output_dir, rename_file(filename, 'front_floor')), out_img2)
 
-        if is_side:
-            # Side Pose Save
-            cv2.imwrite(os.path.join(output_dir, rename_file(filename, 'indep_ankles')), side_img1)
-            cv2.imwrite(os.path.join(output_dir, rename_file(filename, 'indep_floor')), side_img2)
-            cv2.imwrite(os.path.join(output_dir, rename_file(filename, 'equiv_ankles')), side_img3)
-            cv2.imwrite(os.path.join(output_dir, rename_file(filename, 'equiv_floor')), side_img4)
+        # Save the green ground truth images if they were generated
+        if green_img1 is not None and green_img2 is not None:
+            cv2.imwrite(os.path.join(output_dir, rename_file(filename, 'green_ankles')), green_img1)
+            cv2.imwrite(os.path.join(output_dir, rename_file(filename, 'green_floor')), green_img2)
         
         # Append the results from this image to the main list
         all_results_data.append(current_image_data)

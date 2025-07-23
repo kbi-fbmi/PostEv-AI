@@ -1,41 +1,36 @@
 '''
-Simple tool to smoothly blur faces for privacy reasons while retaining the human contour for possible further analysis:
-    1. A pretrained YOLOv11 face model          (https://github.com/akanametov/yolo-face/tree/dev).
+Tool to smoothly blur faces for privacy reasons using:
+    1. A pretrained YOLOv11 human face detection model          (https://github.com/akanametov/yolo-face/tree/dev).
+    2. A pretrained YOLOv11 human segmentation model            (https://docs.ultralytics.com/tasks/segment/#models)
 
+Args:
+    -i/--input: Specify the input directory path (relative or absolute)
+    -o/--output: Specify the output directory path (relative or absolute)
+    Note: Any subdirectory structure will be mirrored from the input directory to the output directory.
+    
 Example usage:
-    python facial_blur -i ./PD91_2025_02_11 -o ./faces_blurred
+    1: python facial_blur.py -i ./input_folder -o ./output_folder
+    2: python facial_blur.py -i /home/user/project/input_folder -o /home/user/project/output_folder
 '''
 
-
-import os
 import cv2
-from argparse import ArgumentParser
 import numpy as np
 from ultralytics import YOLO
+from argparse import ArgumentParser
+from pathlib import Path
+import sys
 
+# --- CONSTANTS ---
+# Define paths for the models
+MODEL_FACE_PATH = Path('./yolov11l-face.pt')
+MODEL_HUMAN_PATH = Path('./yolo11x-seg.pt')
 
-# CONSTANTS
-model_face_path = './yolov11l-face.pt'
-confidence_face = 0.2
+# Confidence thresholds for the models
+CONFIDENCE_FACE = 0.2
+CONFIDENCE_HUMAN = 0.2
 
-model_human_path = './yolo11x-seg.pt'
-confidence_human = 0.2
-
-
-def make_folder(path: str) -> None:
-    '''Creates a folder at the specified path if it does not exist.
-
-    Args:
-        path (str): The path where the folder should be created.
-
-    Returns:
-        None
-    '''
-    try:
-        os.makedirs(path, exist_ok=False)
-        print(f'Creating new {path} directory.')
-    except OSError:
-        print(f'Using existing {path} directory.')
+# Supported image file extensions
+SUPPORTED_IMAGE_FORMATS = ['.jpg', '.jpeg', '.png']
 
 
 def load_args() -> ArgumentParser.parse_args:
@@ -47,25 +42,25 @@ def load_args() -> ArgumentParser.parse_args:
     Returns:
         argparse.Namespace: An object containing the parsed command-line arguments.
     '''
-    parser = ArgumentParser()
+    parser = ArgumentParser(description="Recursively find and blur faces in images.")
     parser.add_argument(
         '-i',
         '--input',
-        type = str,
-        help = 'Specify input directory.',
-        default = './spine_pose_input'
+        type=Path,
+        help='Specify the input directory containing images.',
+        required=True
     )
     parser.add_argument(
         '-o',
         '--output',
-        type = str,
-        help = 'Specify output directory.',
-        default = './spine_pose_output'
+        type=Path,
+        help='Specify the output directory to save blurred images.',
+        required=True
     )
     return parser.parse_args()
 
 
-def segment_human_pixels(img: np.ndarray, model: YOLO, confidence: float) -> np.ndarray:
+def segment_human_pixels(img: np.ndarray, model: YOLO, confidence: float) -> np.ndarray | None:
     '''Segments the human pixels in the image.
 
     Args:
@@ -74,136 +69,153 @@ def segment_human_pixels(img: np.ndarray, model: YOLO, confidence: float) -> np.
         confidence (float): The confidence threshold for human detection.
 
     Returns:
-        np.ndarray: The polygon aproximation containing the segmented human.
+        np.ndarray | None: A numpy array of polygon points for the segmented human, or None if not found.
     '''
-    img_out = img.copy()
-    results = model(img_out, conf=confidence, verbose=False)
+    results = model(img, conf=confidence, verbose=False)
     for r in results:
-        for mask in r.masks.xy:
-            points = np.int32([mask])
-
-    return points
+        if r.masks and r.masks.xy:
+            # Return the first found mask's polygon
+            return np.int32([r.masks.xy[0]])
+    return None
     
 
-def blur_face(img: np.ndarray, model: YOLO, confidence: float) -> np.ndarray:
+def blur_face(img: np.ndarray, model_face: YOLO, model_human: YOLO) -> tuple[np.ndarray, int]:
     '''Detects faces in an image and applies a smoothly feathered Gaussian blur.
 
     Args:
         img (np.ndarray): The input image to detect and blur faces in.
-        model (YOLO): The YOLO face detection model.
-        confidence (float): The confidence threshold for face detection.
-        feathering (float): The proportion of the face to use for the feathering effect.
-                             A larger value creates a softer blend.
+        model_face (YOLO): The YOLO face detection model.
+        model_human (YOLO): The YOLO human segmentation model.
 
     Returns:
-        np.ndarray: The image with the detected faces blurred.
+        tuple[np.ndarray, int]: A tuple containing the (potentially) blurred image
+                                 and an int indicating how many faces were blurred.
     '''
     img_out = img.copy()
-    results = model(img, conf=confidence, verbose=False)
+    results = model_face(img, conf=CONFIDENCE_FACE, verbose=False)
+    faces_blurred = 0
 
-    # Constants
-    feathering = 0.1
-    blur = 1
+    # Constants for blurring effect
+    FEATHERING = 0.1
+    BLUR = 1
+    
+    for r in results:
+        if not r.boxes.xyxy.nelement():
+            continue
 
-    for r in results:     
         for bb in r.boxes.xyxy:
             x1, y1, x2, y2 = map(int, bb[:4])
             
-            # Isolate face
-            face = img_out[y1:y2, x1:x2]
-            if face.size == 0:
+            # Isolate the face region
+            face_roi = img_out[y1:y2, x1:x2]
+            if face_roi.size == 0:
                 continue
 
-            # Segment human
-            face_h, face_w = face.shape[:2]
-            face_polygon = segment_human_pixels(face, model_human, confidence_human)
-            # Dynamically determine kernel for the face blur
-            kernel_width = int((x2 - x1) * blur)
-            kernel_height = int((y2 - y1) * blur)
-            if kernel_width % 2 == 0:
-                kernel_width += 1
-            if kernel_height % 2 == 0:
-                kernel_height += 1
+            # Segment the person within the face's bounding box for a more precise blur
+            face_h, face_w = face_roi.shape[:2]
+            face_polygon = segment_human_pixels(face_roi, model_human, CONFIDENCE_HUMAN)
+
+            # If no person is segmented within the face ROI, skip to the next detected face
+            if face_polygon is None:
+                continue
+
+            # Dynamically determine kernel size for the Gaussian blur based on face size
+            kernel_width = int(face_w * BLUR)
+            kernel_height = int(face_h * BLUR)
+            kernel_width += 1 if kernel_width % 2 == 0 else 0
+            kernel_height += 1 if kernel_height % 2 == 0 else 0
             
-            # Gaussian blur on the face
-            blurred_face = cv2.GaussianBlur(face, (kernel_width, kernel_height), 0)
+            blurred_face = cv2.GaussianBlur(face_roi, (kernel_width, kernel_height), 0)
             
-            # Create a float-based mask for smooth gradients
+            # Create a feathered mask for smooth blending
             mask = np.zeros((face_h, face_w), dtype=np.float32)
             
-            # Define the solid inner ellipse based on the feathering amount
             cx, cy = face_w // 2, face_h // 2
-            radius_x = int(cx * (1 + feathering))
-            radius_y = int(cy * (1 + feathering))
+            radius_x = int(cx * (1 + FEATHERING))
+            radius_y = int(cy * (1 + FEATHERING))
             cv2.ellipse(mask, (cx, cy), (radius_x, radius_y), 0, 0, 360, (1.0), -1)
 
-            # Calculate the blur kernel for the mask itself to create the feathering
-            mask_kernel_width = int(face_w * feathering)
-            mask_kernel_height = int(face_h * feathering)
-            if mask_kernel_width % 2 == 0:
-                mask_kernel_width += 1
-            if mask_kernel_height % 2 == 0:
-                mask_kernel_height += 1
+            # Feather the mask itself
+            mask_kernel_w = int(face_w * FEATHERING)
+            mask_kernel_h = int(face_h * FEATHERING)
+            mask_kernel_w += 1 if mask_kernel_w % 2 == 0 else 0
+            mask_kernel_h += 1 if mask_kernel_h % 2 == 0 else 0
+            
+            feathered_mask = cv2.GaussianBlur(mask, (mask_kernel_w, mask_kernel_h), 0)[:, :, np.newaxis]
 
-            feathered_mask = cv2.GaussianBlur(mask, (mask_kernel_width, mask_kernel_height), 0)
-            normalized_mask = feathered_mask[:, :, np.newaxis]
-
-            # Blend using float precision for better results
+            # Blend the original and blurred faces using the feathered mask
             blended_face = (
-                blurred_face.astype(np.float32) * normalized_mask +
-                face.astype(np.float32) * (1 - normalized_mask)
+                blurred_face.astype(np.float32) * feathered_mask +
+                face_roi.astype(np.float32) * (1 - feathered_mask)
             ).astype(np.uint8)
                 
-            # Blur only the segmented pixels
+            # Apply the blended result only on the segmented part of the person
             for y in range(face_h):
                 for x in range(face_w):
-                    dis = cv2.pointPolygonTest(face_polygon, (x, y), measureDist=True)
-                    if dis > 0:
-                        img_out[y + y1, x + x1] = blended_face[y, x]
+                    # Check if the pixel is inside the segmented polygon
+                    if cv2.pointPolygonTest(face_polygon, (x, y), False) >= 0:
+                        img_out[y1 + y, x1 + x] = blended_face[y, x]
+            
+            faces_blurred += 1
 
-    return img_out
+    return img_out, faces_blurred
 
 
 if __name__ == "__main__":
-    # Load optional program argument changes or default values
     args = load_args()
 
-    # Load pretrained models
+    # --- Load Pretrained Models ---
     try:
-        model_face = YOLO(model_face_path)
-    except:
-        print(f'Error: Failed to load model from: {model_face_path}!')
-        exit()
-    try:
-        model_human = YOLO(model_human_path)
-    except:
-        print(f'Error: Failed to load model from: {model_human_path}!')
-        exit()
-    
-    # Input directory
-    if os.path.isdir(args.input):
-        input_dir = args.input
-    else:
-        print(f'Error: Input path: {args.input} does not exist or is not a directory!')
-        exit()
-    
-    # Output directory
+        model_face = YOLO(MODEL_FACE_PATH)
+        model_human = YOLO(MODEL_HUMAN_PATH)
+    except Exception as e:
+        print(f"Error: Failed to load YOLO models. Ensure '{MODEL_FACE_PATH}' and '{MODEL_HUMAN_PATH}' exist. Details: {e}")
+        sys.exit(1)
+
+    # --- Validate Input and Output Directories ---
+    input_dir = args.input
     output_dir = args.output
-    make_folder(output_dir)
 
-    # Info print
-    print(f'Input directory  : {args.input}\nOutput directory : {args.output}')
+    if not input_dir.is_dir():
+        print(f"Error: Input path '{input_dir}' is not a valid directory.")
+        sys.exit(1)
+        
+    # Create the output directory; exist_ok=True prevents an error if it already exists.
+    output_dir.mkdir(exist_ok=True)
+    print(f'Input directory : {input_dir.resolve()}')
+    print(f'Output directory: {output_dir.resolve()}')
+
+    # --- Process Images ---
+    # Use rglob to find all files in the directory tree
+    image_paths = [p for p in input_dir.rglob('*') if p.suffix.lower() in SUPPORTED_IMAGE_FORMATS]
     
-    for i, filename in enumerate(os.listdir(input_dir), 1):
-        print(f"Started proccessing image: {i}.{filename}")
-        # Get current image path and read it
-        img_path = os.path.join(input_dir, filename)
-        img = cv2.imread(img_path)
-        # Segmentation
-        human_polygon = segment_human_pixels(img, model_human, confidence_human)
-        # Get blurred face version
-        blurred_img = blur_face(img, model_face, confidence_face)
-        cv2.imwrite(os.path.join(output_dir, filename), blurred_img)
-        print('Done')
+    if not image_paths:
+        print('Info: No images found in the input directory. Exiting.')
+        sys.exit(0)
 
-    print(f'All finished successfully.')
+    print(f'\nFound {len(image_paths)} images to process...')
+
+    for i, img_path in enumerate(image_paths, 1):
+        print(f'\n[{i}/{len(image_paths)}] Processing: {img_path.name}')
+        
+        # Determine the output path by replicating the source structure
+        relative_path = img_path.relative_to(input_dir)
+        output_path = output_dir / relative_path
+
+        # Create the necessary subdirectories in the output folder
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        
+        img = cv2.imread(str(img_path))
+        if img is None:
+            print(f'Warning: Could not read image file, skipping: {img_path}')
+            continue
+
+        # Get the blurred image and a found faces count
+        blurred_img, faces_found = blur_face(img, model_face, model_human)
+        
+
+        cv2.imwrite(str(output_path), blurred_img)
+        print(f'Info: Detected and blurred {faces_found} face(s)')
+
+
+    print(f'\nAll finished successfully.')

@@ -553,7 +553,7 @@ if __name__ == "__main__":
             side_img2 = draw_angle_pose(blurred_img, spine_points, 'newc7', 'newl5', 'new_floor')
             side_img3 = draw_angle_pose(blurred_img, spine_points, 'newc7', 'equivl5', 'ankles')
             side_img4 = draw_angle_pose(blurred_img, spine_points, 'newc7', 'equivl5', 'equiv_floor')
-
+            '''
             # Green ground truth
             green_points = find_green_points(blurred_img)
             green_c7, green_l5 = green_points[1], green_points[0]
@@ -563,7 +563,7 @@ if __name__ == "__main__":
                             'ankles' : spine_points['ankles'],
                             'floor' : green_floor}
             green_img1 = draw_angle_pose(blurred_img, green_points, 'c7', 'l5', 'ankles')
-            green_img2 = draw_angle_pose(blurred_img, green_points, 'c7', 'l5', 'floor')
+            green_img2 = draw_angle_pose(blurred_img, green_points, 'c7', 'l5', 'floor')'''
 
         else:
             print(f'Front/Back Pose Detected')
@@ -581,8 +581,8 @@ if __name__ == "__main__":
             cv2.imwrite(os.path.join(output_dir, rename_file(filename, 'equiv_ankles')), side_img3)
             cv2.imwrite(os.path.join(output_dir, rename_file(filename, 'equiv_floor')), side_img4)
             
-            cv2.imwrite(os.path.join(output_dir, rename_file(filename, 'green_ankles')), green_img1)
-            cv2.imwrite(os.path.join(output_dir, rename_file(filename, 'green_floor')), green_img2)
+            '''cv2.imwrite(os.path.join(output_dir, rename_file(filename, 'green_ankles')), green_img1)
+            cv2.imwrite(os.path.join(output_dir, rename_file(filename, 'green_floor')), green_img2)'''
         
         print('Done')
 
