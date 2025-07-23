@@ -20,10 +20,10 @@ import csv
 
 # CONSTANTS
 model_face_path = './yolov11l-face.pt'
-confidence_face = 0.2
+CONFIDENCE_FACE = 0.2
 
 model_human_path = './yolo11x-seg.pt'
-confidence_human = 0.2
+CONFIDENCE_HUMAN = 0.2
 
 
 # Suppress the specific ONNXRuntime UserWarning (caused by absence of CUDA)
@@ -139,7 +139,7 @@ def load_args() -> ArgumentParser.parse_args:
     return parser.parse_args()
 
 
-def blur_face(img: np.ndarray, model: YOLO, confidence: float) -> np.ndarray:
+def blur_face_old(img: np.ndarray, model: YOLO, confidence: float) -> np.ndarray:
     '''Detects faces in an image and applies a smoothly feathered Gaussian blur.
 
     Args:
@@ -170,7 +170,7 @@ def blur_face(img: np.ndarray, model: YOLO, confidence: float) -> np.ndarray:
 
             # Segment human
             face_h, face_w = face.shape[:2]
-            face_polygon = segment_human_pixels(face, model_human, confidence_human)
+            face_polygon = segment_human_pixels(face, model_human, confidence=CONFIDENCE_HUMAN)
             # Dynamically determine kernel for the face blur
             kernel_width = int((x2 - x1) * blur)
             kernel_height = int((y2 - y1) * blur)
@@ -216,6 +216,131 @@ def blur_face(img: np.ndarray, model: YOLO, confidence: float) -> np.ndarray:
                         img_out[y + y1, x + x1] = blended_face[y, x]
 
     return img_out
+
+
+def enlrage_box(box: tuple[int, int, int, int], amount: float) -> tuple[int, int, int, int]:
+    """Enlarges a bounding box by a given percentage from its center.
+
+    Args:
+        box (tuple[int, int, int, int]): The input box as (x1, y1, x2, y2).
+        amount (float): The amount to enlarge the box by (e.g., 1 for 100%).
+
+    Returns:
+        tuple[int, int, int, int]: The coordinates of the new, enlarged box.
+    """
+    x1, y1, x2, y2 = box
+    width, height = x2 - x1, y2 - y1
+
+    # Calculate enlarged box
+    new_x1 = int(x1 - width * amount / 2)
+    new_y1 = int(y1 - height * amount / 2)
+    new_x2 = int(x2 + width * amount / 2)
+    new_y2 = int(y2 + height * amount / 2)
+
+    return new_x1, new_y1, new_x2, new_y2
+
+
+def blur_faces(img: np.ndarray, model_face: YOLO, model_human: YOLO) -> tuple[np.ndarray, int]:
+    '''Detects faces in an image and applies a smoothly feathered Gaussian blur.
+
+    Args:
+        img (np.ndarray): The input image to detect and blur faces in.
+        model_face (YOLO): The YOLO face detection model.
+        model_human (YOLO): The YOLO human segmentation model.
+
+    Returns:
+        tuple[np.ndarray, int]: A tuple containing the (potentially) blurred image
+                                 and an int indicating how many faces were blurred.
+    '''
+    img_out = img.copy()
+    results = model_face(img, conf=CONFIDENCE_FACE, verbose=False)
+    faces_blurred = 0
+
+    # --- CONSTANTS --- 
+    BLUR_STD_DEV = 150      # controls amount of face blur  [Pixels]
+    FEATHERING = 0.1        # controls smoothing mask size  [Pixel ratio]
+    FEATHER_STD_DEV = 7.5   # controls smoothing mask blur  [Pixels]
+    ENLARGE = 0.75          # controls size of bounding box [Pixel ratio]
+    FACE_DISTORT = 15       # controls the shape distortion [Pixels]
+    ERODE_ITER = 2          # controls the erode iterations
+    DILATE_ITER = 6         # controls the dilate iterations
+
+
+    for r in results:
+        if not r.boxes.xyxy.nelement():
+            continue
+
+        for bb in r.boxes.xyxy:
+            x1, y1, x2, y2 = enlrage_box(map(int, bb[:4]), ENLARGE)
+            
+            # Isolate the face region
+            face_roi = img_out[y1:y2, x1:x2]
+            if face_roi.size == 0:
+                continue
+
+            # Segment the person within the face's bounding box for a more precise blur
+            face_h, face_w = face_roi.shape[:2]
+            face_polygon = segment_human_pixels(face_roi, model_human, confidence=CONFIDENCE_HUMAN)
+
+            # If no person is segmented within the face ROI, skip to the next detected face
+            if face_polygon is None:
+                continue
+
+            # Create a blank image
+            blank_image = np.zeros((face_h, face_w), dtype=np.uint8) # Black background
+
+            # Draw the face polygon onto the image
+            cv2.fillPoly(blank_image, face_polygon, 255) # White face
+
+            # Define elliptical structuring element
+            kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (FACE_DISTORT, FACE_DISTORT))
+
+            # Perform Erosion
+            eroded_polygon_image = cv2.erode(blank_image, kernel, iterations=ERODE_ITER)
+
+            # Perform Dilation
+            dilated_polygon_image = cv2.dilate(eroded_polygon_image, kernel, iterations=DILATE_ITER)
+            
+            # Find Contours on the opened image
+            contours, _ = cv2.findContours(dilated_polygon_image,
+                                                cv2.RETR_EXTERNAL,  # Outermost contours
+                                                cv2.CHAIN_APPROX_SIMPLE) # Compress segments
+
+            if contours:
+                # Get largest area
+                polygon_contour = max(contours, key=cv2.contourArea)
+            
+            # Gaussian kernal is calculated based on standard deviation
+            blurred_face = cv2.GaussianBlur(face_roi, (0, 0), BLUR_STD_DEV)
+            
+            # Create a feathered mask for smooth blending
+            mask = np.zeros((face_h, face_w), dtype=np.float32)
+
+            # Create a feathering elipse and fill with 1
+            cx, cy = face_w // 2, face_h // 2
+            radius_x = int(cx * (1 - FEATHERING))
+            radius_y = int(cy * (1 - FEATHERING))
+            cv2.ellipse(mask, (cx, cy), (radius_x, radius_y), 0, 0, 360, (1.0), -1)
+            
+            # Gaussian kernal is calculated based on standard deviation
+            feathered_mask = cv2.GaussianBlur(mask, (0, 0), FEATHER_STD_DEV)[:, :, np.newaxis]
+
+            # Blend the original and blurred fmodel_faceaces using the feathered mask
+            blended_face = (
+                blurred_face.astype(np.float32) * feathered_mask +
+                face_roi.astype(np.float32) * (1 - feathered_mask)
+            ).astype(np.uint8)
+                 
+            # Apply the blended result only on the segmented part of the person
+            for y in range(face_h):
+                for x in range(face_w):
+                    # Check if the pixel is inside the segmented polygon
+                    if cv2.pointPolygonTest(polygon_contour, (x, y), False) >= 0:
+                        img_out[y1 + y, x1 + x] = blended_face[y, x]
+            
+            faces_blurred += 1
+
+    return img_out, faces_blurred
 
 
 def detect_spine_pose(img: np.ndarray) -> np.ndarray:
@@ -579,7 +704,7 @@ if __name__ == "__main__":
             continue
         
         # Get blurred face version
-        blurred_img = blur_face(img, model_face, confidence_face)
+        blurred_img, _ = blur_faces(img, model_face, model_human)
         
         # Get the spine points
         spine_points = get_spine_points(blurred_img)
@@ -615,7 +740,7 @@ if __name__ == "__main__":
 
         if is_side:
             print('Side Pose Detected.')
-            segmented_human = segment_human(blurred_img, model_human, confidence_human)
+            segmented_human = segment_human(blurred_img, model_human, CONFIDENCE_HUMAN)
             pose_orientation = find_pose_orientation(spine_points)
             closest_point_c7 = find_closest_point(segmented_human, spine_points['c7'], pose_orientation)
             closest_point_l5 = find_closest_point(segmented_human, spine_points['l5'], pose_orientation)

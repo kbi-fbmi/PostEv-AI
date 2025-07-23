@@ -1,6 +1,6 @@
 # Facial Blur for Privacy
 
-This repository contains a simple Python tool designed to anonymize faces in images by applying a smoothly feathered Gaussian blur. A key feature is its ability to retain the human contour (using a separate segmentation model) for potential further analysis or applications that require knowledge of human presence without revealing identity.
+This repository contains a Python tool designed to anonymize faces in images by applying a smoothly feathered Gaussian blur and other methods. A key feature is its ability to retain the human contour (using a separate segmentation model) for potential further analysis or applications that require knowledge of human presence without revealing identity.
 
 ## Features
 
@@ -19,6 +19,7 @@ Before running the script, ensure you have the following installed:
     * `numpy`
     * `opencv-python`
     * `ultralytics`
+    * `pathlib`
 
 * **Pre-trained YOLO Models:**
     * `yolov11l-face.pt` (for face detection)
@@ -30,15 +31,15 @@ Before running the script, ensure you have the following installed:
     If this is part of a larger project, clone it. Otherwise, simply save the provided Python code as `facial_blur.py`.
 
     ```bash
-    # If this were a Git repo
-    git clone [https://github.com/your-username/facial-blur.git](https://github.com/your-username/facial-blur.git)
+    # When cloning
+    git clone https://gitlab.ciirc.cvut.cz/rop-main/projects/posecheckpd.git
     cd facial-blur
     ```
 
 2.  **Install Python dependencies:**
 
     ```bash
-    pip install numpy opencv-python ultralytics
+    pip install numpy opencv-python ultralytics pathlib
     ```
 
 3.  **Download Pre-trained YOLO Models:**
@@ -62,5 +63,5 @@ python facial_blur.py -i <input_directory_path> -o <output_directory_path>
 python facial_blur.py -i ./my_input_folder -o ./my_output_folder
 
 # Using absolute paths
-python facial_blur.py -i /home/username/project/my_input_folder -o /home/username/project/my_output_folder
+python facial_blur.py -i /home/user/project/my_input_folder -o /home/user/project/my_output_folder
 ```

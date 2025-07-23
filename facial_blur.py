@@ -78,8 +78,8 @@ def segment_human_pixels(img: np.ndarray, model: YOLO, confidence: float) -> np.
             return np.int32([r.masks.xy[0]])
     return None
     
-
-def blur_face(img: np.ndarray, model_face: YOLO, model_human: YOLO) -> tuple[np.ndarray, int]:
+# ---OLD IMPLEMENTATION---
+def blur_faces_old(img: np.ndarray, model_face: YOLO, model_human: YOLO) -> tuple[np.ndarray, int]:
     '''Detects faces in an image and applies a smoothly feathered Gaussian blur.
 
     Args:
@@ -160,11 +160,134 @@ def blur_face(img: np.ndarray, model_face: YOLO, model_human: YOLO) -> tuple[np.
 
     return img_out, faces_blurred
 
+def enlrage_box(box: tuple[int, int, int, int], amount: float) -> tuple[int, int, int, int]:
+    """Enlarges a bounding box by a given percentage from its center.
+
+    Args:
+        box (tuple[int, int, int, int]): The input box as (x1, y1, x2, y2).
+        amount (float): The amount to enlarge the box by (e.g., 1 for 100%).
+
+    Returns:
+        tuple[int, int, int, int]: The coordinates of the new, enlarged box.
+    """
+    x1, y1, x2, y2 = box
+    width, height = x2 - x1, y2 - y1
+
+    # Calculate enlarged box
+    new_x1 = int(x1 - width * amount / 2)
+    new_y1 = int(y1 - height * amount / 2)
+    new_x2 = int(x2 + width * amount / 2)
+    new_y2 = int(y2 + height * amount / 2)
+
+    return new_x1, new_y1, new_x2, new_y2
+
+def blur_faces(img: np.ndarray, model_face: YOLO, model_human: YOLO) -> tuple[np.ndarray, int]:
+    '''Detects faces in an image and applies a smoothly feathered Gaussian blur.
+
+    Args:
+        img (np.ndarray): The input image to detect and blur faces in.
+        model_face (YOLO): The YOLO face detection model.
+        model_human (YOLO): The YOLO human segmentation model.
+
+    Returns:
+        tuple[np.ndarray, int]: A tuple containing the (potentially) blurred image
+                                 and an int indicating how many faces were blurred.
+    '''
+    img_out = img.copy()
+    results = model_face(img, conf=CONFIDENCE_FACE, verbose=False)
+    faces_blurred = 0
+
+    # --- CONSTANTS --- 
+    BLUR_STD_DEV = 150      # controls amount of face blur  [Pixels]
+    FEATHERING = 0.1        # controls smoothing mask size  [Pixel ratio]
+    FEATHER_STD_DEV = 7.5   # controls smoothing mask blur  [Pixels]
+    ENLARGE = 0.75          # controls size of bounding box [Pixel ratio]
+    FACE_DISTORT = 15       # controls the shape distortion [Pixels]
+    ERODE_ITER = 2          # controls the erode iterations
+    DILATE_ITER = 6         # controls the dilate iterations
+
+
+    for r in results:
+        if not r.boxes.xyxy.nelement():
+            continue
+
+        for bb in r.boxes.xyxy:
+            x1, y1, x2, y2 = enlrage_box(map(int, bb[:4]), ENLARGE)
+            
+            # Isolate the face region
+            face_roi = img_out[y1:y2, x1:x2]
+            if face_roi.size == 0:
+                continue
+
+            # Segment the person within the face's bounding box for a more precise blur
+            face_h, face_w = face_roi.shape[:2]
+            face_polygon = segment_human_pixels(face_roi, model_human, CONFIDENCE_HUMAN)
+
+            # If no person is segmented within the face ROI, skip to the next detected face
+            if face_polygon is None:
+                continue
+
+            # Create a blank image
+            blank_image = np.zeros((face_h, face_w), dtype=np.uint8) # Black background
+
+            # Draw the face polygon onto the image
+            cv2.fillPoly(blank_image, face_polygon, 255) # White face
+
+            # Define elliptical structuring element
+            kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (FACE_DISTORT, FACE_DISTORT))
+
+            # Perform Erosion
+            eroded_polygon_image = cv2.erode(blank_image, kernel, iterations=ERODE_ITER)
+
+            # Perform Dilation
+            dilated_polygon_image = cv2.dilate(eroded_polygon_image, kernel, iterations=DILATE_ITER)
+            
+            # Find Contours on the opened image
+            contours, _ = cv2.findContours(dilated_polygon_image,
+                                                cv2.RETR_EXTERNAL,  # Outermost contours
+                                                cv2.CHAIN_APPROX_SIMPLE) # Compress segments
+
+            if contours:
+                # Get largest area
+                polygon_contour = max(contours, key=cv2.contourArea)
+            
+            # Gaussian kernal is calculated based on standard deviation
+            blurred_face = cv2.GaussianBlur(face_roi, (0, 0), BLUR_STD_DEV)
+            
+            # Create a feathered mask for smooth blending
+            mask = np.zeros((face_h, face_w), dtype=np.float32)
+
+            # Create a feathering elipse and fill with 1
+            cx, cy = face_w // 2, face_h // 2
+            radius_x = int(cx * (1 - FEATHERING))
+            radius_y = int(cy * (1 - FEATHERING))
+            cv2.ellipse(mask, (cx, cy), (radius_x, radius_y), 0, 0, 360, (1.0), -1)
+            
+            # Gaussian kernal is calculated based on standard deviation
+            feathered_mask = cv2.GaussianBlur(mask, (0, 0), FEATHER_STD_DEV)[:, :, np.newaxis]
+
+            # Blend the original and blurred fmodel_faceaces using the feathered mask
+            blended_face = (
+                blurred_face.astype(np.float32) * feathered_mask +
+                face_roi.astype(np.float32) * (1 - feathered_mask)
+            ).astype(np.uint8)
+                 
+            # Apply the blended result only on the segmented part of the person
+            for y in range(face_h):
+                for x in range(face_w):
+                    # Check if the pixel is inside the segmented polygon
+                    if cv2.pointPolygonTest(polygon_contour, (x, y), False) >= 0:
+                        img_out[y1 + y, x1 + x] = blended_face[y, x]
+            
+            faces_blurred += 1
+
+    return img_out, faces_blurred
+
 
 if __name__ == "__main__":
     args = load_args()
 
-    # --- Load Pretrained Models ---
+    # Load Pretrained Models
     try:
         model_face = YOLO(MODEL_FACE_PATH)
         model_human = YOLO(MODEL_HUMAN_PATH)
@@ -172,7 +295,7 @@ if __name__ == "__main__":
         print(f"Error: Failed to load YOLO models. Ensure '{MODEL_FACE_PATH}' and '{MODEL_HUMAN_PATH}' exist. Details: {e}")
         sys.exit(1)
 
-    # --- Validate Input and Output Directories ---
+    # Validate Input and Output Directories
     input_dir = args.input
     output_dir = args.output
 
@@ -180,12 +303,12 @@ if __name__ == "__main__":
         print(f"Error: Input path '{input_dir}' is not a valid directory.")
         sys.exit(1)
         
-    # Create the output directory; exist_ok=True prevents an error if it already exists.
+    # Create the output directory
     output_dir.mkdir(exist_ok=True)
     print(f'Input directory : {input_dir.resolve()}')
     print(f'Output directory: {output_dir.resolve()}')
 
-    # --- Process Images ---
+    # Process Images
     # Use rglob to find all files in the directory tree
     image_paths = [p for p in input_dir.rglob('*') if p.suffix.lower() in SUPPORTED_IMAGE_FORMATS]
     
@@ -205,17 +328,17 @@ if __name__ == "__main__":
         # Create the necessary subdirectories in the output folder
         output_path.parent.mkdir(parents=True, exist_ok=True)
         
+        # Read the image
         img = cv2.imread(str(img_path))
         if img is None:
             print(f'Warning: Could not read image file, skipping: {img_path}')
             continue
 
         # Get the blurred image and a found faces count
-        blurred_img, faces_found = blur_face(img, model_face, model_human)
+        blurred_img, faces_found = blur_faces(img, model_face, model_human)
         
-
+        # Write to output while mirroring source structure
         cv2.imwrite(str(output_path), blurred_img)
         print(f'Info: Detected and blurred {faces_found} face(s)')
 
-
-    print(f'\nAll finished successfully.')
+    print(f'\nInfo: Done\nInfo: Saved to: {output_dir.resolve()}')
