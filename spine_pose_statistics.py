@@ -647,7 +647,7 @@ def find_green_points(img: np.ndarray) -> np.ndarray:
 
         results.append([cx, cy])
     
-    # MODIFIED: Ensure points are sorted top-to-bottom based on y-coordinate
+    # Ensure points are sorted top-to-bottom based on y-coordinate
     if results:
         results.sort(key=lambda p: p[1])
 
@@ -693,7 +693,7 @@ if __name__ == "__main__":
         
         # Initialize a dictionary for the current image's stats
         current_image_data = {'filename': filename}
-        # MODIFIED: ground_truth_angle is initialized to None. It will be set later if green points are found.
+        # Ground_truth_angle is initialized to None. It will be set later if green points are found.
         ground_truth_angle = None
 
         # Get current image path and read it
@@ -713,14 +713,13 @@ if __name__ == "__main__":
         # Update dict
         spine_points.update({'floor': floor_proj})
 
-        # --- MODIFIED: Ground Truth Detection moved up ---
         # First, try to find green points to establish the ground truth angle for this image.
         green_points_detected = find_green_points(blurred_img)
         green_img1, green_img2 = None, None # Initialize image variables
         if len(green_points_detected) >= 2:
             print("Green ground truth markers detected.")
             # Assume first point is L5 (lower) and second is C7 (higher) after sorting in find_green_points
-            green_l5, green_c7 = green_points_detected[0], green_points_detected[1]
+            green_c7, green_l5 = green_points_detected[0], green_points_detected[1]
             green_floor = np.array([green_l5[0], spine_points['ankles'][1]])
             green_points = {'c7': green_c7, 'l5' : green_l5, 'ankles' : spine_points['ankles'], 'floor' : green_floor}
             
