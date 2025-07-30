@@ -25,7 +25,13 @@ import sys
 import warnings
 
 # --- LOCAL IMPORTS ---
-from utils import load_args, rename_file
+from utils import (
+    load_args,
+    rename_file,
+    rename_file_path,
+    read_file_name_last_char,
+    load_pose_json
+)
 from constants import (
     MODEL_FACE_PATH,
     MODEL_HUMAN_PATH,
@@ -110,62 +116,97 @@ if __name__ == "__main__":
             print(f"Warning: Could not read image {img_path}. Skipping.")
             continue
         
+        # Get the human pose from file name
+        pose_type = read_file_name_last_char(img_path.name)
+
+        # Read the pose data from json
+        json_path = img_path.with_suffix('.json')
+        if json_path.exists():
+            gt_points, gt_angles = load_pose_json(json_path)
+
         # Get the spine points
         spine_points = get_spine_points(img)
-        
-        # Calculate l5 floor projection
-        floor_proj = np.array([spine_points['l5'].x, spine_points['middle_ankles'].y])
-        
-        # Update dict
-        spine_points['floor'] = Keypoint('floor', floor_proj[0], floor_proj[1])
 
-        # Confirm image is a side pose
-        is_side = confirm_side_pose(spine_points)
-
-        if is_side:
-            print('Info: Side Pose Detected')
-            # Segment the human
-            segmented_human = get_segmented_human_img(img, model_human, CONFIDENCE_HUMAN)
-            # Find the closest point direction
+        # Set the pose type
+        # Front
+        if pose_type == 'F':
+            print('Info: Expecting front pose')
+            is_side = False
+            is_front = True
+        # Back
+        elif pose_type == 'B':
+            print('Info: Expecting back pose')
+            is_side = False
+            is_front = False
+        # Left side
+        elif pose_type == 'L':
+            print('Info: Expecting left side pose')
+            is_side = confirm_side_pose(spine_points)
             pose_orientation = find_pose_orientation(spine_points)
+            if is_side and (pose_orientation > 0):
+                print('Info: Confirmed left side pose')
+            else: 
+                print("Warning: Did not confirm left side pose. Skipping this image.")
+                continue  # Skip if not confirmed left side pose
+        # Right side
+        elif pose_type == 'R':
+            print('Info: Expecting right side pose')
+            is_side = confirm_side_pose(spine_points)
+            pose_orientation = find_pose_orientation(spine_points)
+            if is_side and (pose_orientation < 0):
+                print('Info: Confirmed right side pose')
+            else:
+                print("Warning: Did not confirm right side pose. Skipping this image.")
+                continue # Skip if not confirmed right side pose
+        # Unrecognized pose type
+        else:
+            print(f'Warning: Unrecognized pose type "{pose_type}" in file name. Skipping this image.')
+            continue  # Skip if pose type is not recognized
+        
+        
+        if is_side:
+            segmented_human = get_segmented_human_img(img, model_human, CONFIDENCE_HUMAN)
             # Find the closest contour points
             closest_point_c7 = find_closest_point(segmented_human, spine_points['c7'].coords(), pose_orientation)
             closest_point_l5 = find_closest_point(segmented_human, spine_points['l5'].coords(), pose_orientation)
-            new_floor = np.array([closest_point_l5[0], spine_points['middle_ankles'].y])
             
             # When moving both L5 equivalently as C7
             closest_point_c7_vec = spine_points['c7'].coords() - closest_point_c7
-            equiv_point_l5 = spine_points['l5'].coords() -  closest_point_c7_vec
-            equiv_floor = np.array([equiv_point_l5[0], spine_points['middle_ankles'].y])
+            equiv_point_l5 = spine_points['l5'].coords() - closest_point_c7_vec
 
             # Update the new side pose points
             spine_points['newc7'] = Keypoint('new_c7', closest_point_c7[0], closest_point_c7[1])
             spine_points['newl5'] = Keypoint('new_l5', closest_point_l5[0], closest_point_l5[1])
-            spine_points['new_floor'] = Keypoint('new_floor', new_floor[0], new_floor[1])
             spine_points['equivl5'] = Keypoint('equiv_l5', equiv_point_l5[0], equiv_point_l5[1])
-            spine_points['equiv_floor'] = Keypoint('equiv_floor', equiv_floor[0], equiv_floor[1])
- 
 
-            # Save pose angle images
-            side_img1, _ = get_pose_angle_img(img, spine_points, 'newc7', 'newl5', 'middle_ankles')
-            side_img2, _ = get_pose_angle_img(img, spine_points, 'newc7', 'newl5', 'new_floor')
-            side_img3, _ = get_pose_angle_img(img, spine_points, 'newc7', 'equivl5', 'middle_ankles')
-            side_img4, _ = get_pose_angle_img(img, spine_points, 'newc7', 'equivl5', 'equiv_floor')
+            # Save pose angle images based on the side pose orientation
+            # Left side
+            if pose_orientation > 0:
+                img1, img1_ang = get_pose_angle_img(img, spine_points, 'newc7', 'newl5', 'lankle')
+                img2, img2_ang = get_pose_angle_img(img, spine_points, 'newc7', 'equivl5', 'lankle')
+            # Right side
+            elif pose_orientation < 0:
+                img1, img1_ang = get_pose_angle_img(img, spine_points, 'newc7', 'newl5', 'rankle')
+                img2, img2_ang = get_pose_angle_img(img, spine_points, 'newc7', 'equivl5', 'rankle')
 
-        else:
-            print(f'Info: Front/Back Pose Detected')
-            # Draw image
-            out_img1, _ = get_pose_angle_img(img, spine_points, 'c7', 'l5', 'middle_ankles')
-            out_img2, _ = get_pose_angle_img(img, spine_points, 'c7', 'l5', 'floor')
-            # Front/Back Pose Save
-            cv2.imwrite(rename_file(output_path, 'front_ankles'), out_img1)
-            cv2.imwrite(rename_file(output_path, 'front_floor'), out_img2)
+            print(f'Debug:\nimg1 indep angle: {img1_ang}\nimg2 equiv angle: {img2_ang}\nground truth angle: {gt_angles}')
+            cv2.imwrite(rename_file_path(output_path, 'indep'), img1)
+            cv2.imwrite(rename_file_path(output_path, 'equiv'), img2)
+        # Front
+        elif is_front:
+            # Save pose angle images for front pose
+            img1, img1_ang = get_pose_angle_img(img, spine_points, 'c7', 'l5', 'middle_toes')
+            img2, img2_ang = get_pose_angle_img(img, spine_points, 'middle_shoulders', 'middle_hips', 'middle_toes')
 
-        if is_side:
-            # Side Pose Save
-            cv2.imwrite(rename_file(output_path, 'indep_ankles'), side_img1)
-            cv2.imwrite(rename_file(output_path, 'indep_floor'), side_img2)
-            cv2.imwrite(rename_file(output_path, 'equiv_ankles'), side_img3)
-            cv2.imwrite(rename_file(output_path, 'equiv_floor'), side_img4)
+            print(f'Debug:\nimg1 default angle: {img1_ang}\nimg2 estimated angle: {img2_ang}\nground truth angle: {gt_angles}')
+            cv2.imwrite(rename_file_path(output_path, 'default'), img1)
+            cv2.imwrite(rename_file_path(output_path, 'estimated'), img2)
+        # Back
+        elif not is_front:
+            # Save pose angle images for back pose
+            img1, img1_ang = get_pose_angle_img(img, spine_points, 'c7', 'l5', 'middle_ankles')
+
+            print(f'Debug:\nimg1 default angle: {img1_ang}\nground turth angle: {gt_angles}')
+            cv2.imwrite(rename_file_path(output_path, 'default'), img1)
 
     print(f'\nInfo: Done\nInfo: Saved to: {output_dir.resolve()}')

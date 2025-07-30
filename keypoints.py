@@ -1,3 +1,11 @@
+'''
+Classes and utilities for representing and managing keypoints in the posecheckpd project.
+
+This module provides:
+    - The Keypoint class for individual keypoint representation
+    - The Keypoints class for handling collections of keypoints and extracting valuable pose information
+'''
+
 # --- IMPORTS ---
 import numpy as np
 # --- LOCAL IMPORTS ---
@@ -62,10 +70,18 @@ class Keypoints(Keypoint):
             'ltoe' : Keypoint('left_big_toe', self.keypoints[20, 0], self.keypoints[20, 1], self.scores[20]),
             # Right toe from spine pose model
             'rtoe' : Keypoint('right_big_toe', self.keypoints[21, 0], self.keypoints[21, 1], self.scores[21]),
+            # Middle toe point (average of left and right toes)
+            'middle_toes' : Keypoint('middle_toes', (self.keypoints[20, 0] + self.keypoints[21, 0]) / 2,
+                                          (self.keypoints[20, 1] + self.keypoints[21, 1]) / 2,
+                                          (self.scores[20] + self.scores[21]) / 2),
             # Left hip from spine pose model
             'lhip' : Keypoint('left_hip', self.keypoints[11, 0], self.keypoints[11, 1], self.scores[11]),
             # Right hip from spine pose model
-            'rhip' : Keypoint('right_hip', self.keypoints[12, 0], self.keypoints[12, 1], self.scores[12]),           
+            'rhip' : Keypoint('right_hip', self.keypoints[12, 0], self.keypoints[12, 1], self.scores[12]),
+            # Middle hip point (average of left and right hips)
+            'middle_hips' : Keypoint('middle_hips', (self.keypoints[11, 0] + self.keypoints[12, 0]) / 2,
+                                          (self.keypoints[11, 1] + self.keypoints[12, 1]) / 2,
+                                          (self.scores[11] + self.scores[12]) / 2),         
         }
         return self.keypoints_dict
 

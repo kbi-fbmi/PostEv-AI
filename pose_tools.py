@@ -211,8 +211,7 @@ def find_pose_orientation(spine_points: dict) -> float:
         spine_points (dict): The predetected spine points of interest.
 
     Returns:
-        float: A value indicating the facing direction
-               > 0 for right, < 0 for left.
+        float: A value indicating the facing direction < 0 for right, > 0 for left.
     '''
     # Unpack args
     left_toe = spine_points['ltoe'].coords()
@@ -275,6 +274,7 @@ def find_closest_point(seg_img: np.ndarray, point: np.ndarray, direction: float)
     closest_pt = directional_points[closest_index]
 
     return closest_pt
+
 
 
 def find_green_points(img: np.ndarray) -> np.ndarray:
