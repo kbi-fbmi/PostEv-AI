@@ -51,6 +51,8 @@ from pose_tools import (
     find_closest_point,
     find_green_points,
 )
+from keypoints import Keypoint, Keypoints
+
 
 # --- WARNINGS ---
 # Suppress the specific ONNXRuntime UserWarning (caused by absence of CUDA)
@@ -112,10 +114,10 @@ if __name__ == "__main__":
         spine_points = get_spine_points(img)
         
         # Calculate l5 floor projection
-        floor_proj = np.array([spine_points['l5'][0], spine_points['ankles'][1]])
+        floor_proj = np.array([spine_points['l5'].x, spine_points['middle_ankles'].y])
         
         # Update dict
-        spine_points.update({'floor': floor_proj})
+        spine_points['floor'] = Keypoint('floor', floor_proj[0], floor_proj[1])
 
         # Confirm image is a side pose
         is_side = confirm_side_pose(spine_points)
@@ -127,32 +129,33 @@ if __name__ == "__main__":
             # Find the closest point direction
             pose_orientation = find_pose_orientation(spine_points)
             # Find the closest contour points
-            closest_point_c7 = find_closest_point(segmented_human, spine_points['c7'], pose_orientation)
-            closest_point_l5 = find_closest_point(segmented_human, spine_points['l5'], pose_orientation)
-            new_floor = np.array([closest_point_l5[0], spine_points['ankles'][1]])
+            closest_point_c7 = find_closest_point(segmented_human, spine_points['c7'].coords(), pose_orientation)
+            closest_point_l5 = find_closest_point(segmented_human, spine_points['l5'].coords(), pose_orientation)
+            new_floor = np.array([closest_point_l5[0], spine_points['middle_ankles'].y])
             
             # When moving both L5 equivalently as C7
-            closest_point_c7_vec = spine_points['c7'] - closest_point_c7
-            equiv_point_l5 = spine_points['l5'] -  closest_point_c7_vec
-            equiv_floor = np.array([equiv_point_l5[0], spine_points['ankles'][1]])
+            closest_point_c7_vec = spine_points['c7'].coords() - closest_point_c7
+            equiv_point_l5 = spine_points['l5'].coords() -  closest_point_c7_vec
+            equiv_floor = np.array([equiv_point_l5[0], spine_points['middle_ankles'].y])
 
             # Update the new side pose points
-            spine_points.update({'newc7': closest_point_c7,
-                                 'newl5' : closest_point_l5,
-                                 'new_floor' : new_floor,
-                                 'equivl5' : equiv_point_l5,
-                                 'equiv_floor' : equiv_floor})
+            spine_points['newc7'] = Keypoint('new_c7', closest_point_c7[0], closest_point_c7[1])
+            spine_points['newl5'] = Keypoint('new_l5', closest_point_l5[0], closest_point_l5[1])
+            spine_points['new_floor'] = Keypoint('new_floor', new_floor[0], new_floor[1])
+            spine_points['equivl5'] = Keypoint('equiv_l5', equiv_point_l5[0], equiv_point_l5[1])
+            spine_points['equiv_floor'] = Keypoint('equiv_floor', equiv_floor[0], equiv_floor[1])
+ 
 
             # Save pose angle images
-            side_img1, _ = get_pose_angle_img(img, spine_points, 'newc7', 'newl5', 'ankles')
+            side_img1, _ = get_pose_angle_img(img, spine_points, 'newc7', 'newl5', 'middle_ankles')
             side_img2, _ = get_pose_angle_img(img, spine_points, 'newc7', 'newl5', 'new_floor')
-            side_img3, _ = get_pose_angle_img(img, spine_points, 'newc7', 'equivl5', 'ankles')
+            side_img3, _ = get_pose_angle_img(img, spine_points, 'newc7', 'equivl5', 'middle_ankles')
             side_img4, _ = get_pose_angle_img(img, spine_points, 'newc7', 'equivl5', 'equiv_floor')
 
         else:
             print(f'Info: Front/Back Pose Detected')
             # Draw image
-            out_img1, _ = get_pose_angle_img(img, spine_points, 'c7', 'l5', 'ankles')
+            out_img1, _ = get_pose_angle_img(img, spine_points, 'c7', 'l5', 'middle_ankles')
             out_img2, _ = get_pose_angle_img(img, spine_points, 'c7', 'l5', 'floor')
             # Front/Back Pose Save
             cv2.imwrite(rename_file(output_path, 'front_ankles'), out_img1)

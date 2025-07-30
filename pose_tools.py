@@ -12,12 +12,13 @@ import cv2
 import numpy as np
 from ultralytics import YOLO
 from spinepose import SpinePoseEstimator
+from spinepose.metainfo import metainfo
 from argparse import ArgumentParser
 
 # --- LOCAL IMPORTS ---
+from keypoints import Keypoint, Keypoints
 
-
-
+# --- FUNCTIONS ---
 def get_spine_img(img: np.ndarray) -> np.ndarray:
     '''Detects the spine pose and returns the POI image.
 
@@ -25,7 +26,7 @@ def get_spine_img(img: np.ndarray) -> np.ndarray:
         img (np.ndarray): The input image for spine pose estimation.
 
     Returns:
-        np.ndarray: The image with the visualized spine pose keypoints.
+        np.ndarray: The image with all the spine pose keypoints visualized .
     '''
     img_out = img.copy()
     # Estimator
@@ -44,49 +45,22 @@ def get_spine_points(img: np.ndarray) -> dict:
         img (np.ndarray): The input image for spine points estimation.
 
     Returns:
-        dict: 
-            Keys: "c7", "l5", "ankles", "ltoe", "rtoe", "lshoulder", "rshoulder"
-            Values: np.ndarray [x, y] coordinates.
+        dict: A dictionary containing the detected spine points of interest.
+               Each key is a point name, and the value is a Keypoint object.
     '''
-    spine_points = {}
     # Constants
-    score_minimum = 0.5
+    score_minimum = 0.7
     # Estimator
     estimator = SpinePoseEstimator(device='cuda')
     bboxes = estimator.detect(img)
     keypoints, scores = estimator.estimate(img, bboxes)
     
-    # Points of interest:
-    poi_idxs = [5, 6, 15, 16, 18, 20, 21, 26]
-    # Check scores
-    for id in poi_idxs:
-        if scores[0, id] < score_minimum:
-            print(f'Warning: using keypoint id{id} with score {scores[0, id]:.2f}')
+    spine_points = Keypoints(keypoints[0], scores[0]).init_keypoint_dict()
+
+    for key, point in spine_points.items():
+        if point.score < score_minimum:
+            print(f"Warning: {key} point score {point.score:.2f} is below the minimum threshold of {score_minimum}.")
     
-    # Vertebrates
-    c7_vertebrate = keypoints[0, 18, :]
-    l5_vertebrate = keypoints[0, 26, :]
-    # Legs
-    left_ankle = keypoints[0, 15, :]
-    right_ankle = keypoints[0, 16, :]
-    middle_ankles = (left_ankle + right_ankle) / 2
-    # Toes
-    left_toe =  keypoints[0, 20, :]
-    right_toe =  keypoints[0, 21, :]
-    # Shoulders
-    left_shoulder = keypoints[0, 5, :]
-    right_shoulder = keypoints[0, 6, :]
-
-    spine_points = {'c7' : c7_vertebrate, 
-                    'l5' : l5_vertebrate,
-                    'lankle' : left_ankle,
-                    'rankle' : right_ankle,
-                    'ankles' : middle_ankles,
-                    'ltoe' : left_toe,
-                    'rtoe' : right_toe,
-                    'lshoulder' : left_shoulder,
-                    'rshoulder' : right_shoulder}
-
     return spine_points
 
 
@@ -126,12 +100,12 @@ def get_pose_angle_img(img: np.ndarray, points: dict, key1: str, key2: str, key3
     img_out = img.copy()
 
     # Convert to int for pixels
-    p1 = np.int32(points[key1])
-    p2 = np.int32(points[key2])
-    p3 = np.int32(points[key3])
+    p1 = np.int32(points[key1].coords())
+    p2 = np.int32(points[key2].coords())
+    p3 = np.int32(points[key3].coords())
     
     # Calculate angle
-    angle = calculate_pose_angle(points[key1], points[key2], points[key3])
+    angle = calculate_pose_angle(points[key1].coords(), points[key2].coords(), points[key3].coords())
 
     # Graphic constants
     red = [0, 0, 255]
@@ -211,10 +185,10 @@ def confirm_side_pose(spine_points: dict) -> bool:
     pose_ratio = 0.5 # shoulder width / torso height
 
     # Unpack
-    c7 = spine_points['c7']
-    l5 = spine_points['l5']
-    left_shoulder = spine_points['lshoulder']
-    right_shoulder = spine_points['rshoulder']
+    c7 = spine_points['c7'].coords()
+    l5 = spine_points['l5'].coords()
+    left_shoulder = spine_points['lshoulder'].coords()
+    right_shoulder = spine_points['rshoulder'].coords()
     
     # Calculate
     torso_height = np.linalg.norm(abs(c7 - l5))
@@ -237,12 +211,13 @@ def find_pose_orientation(spine_points: dict) -> float:
         spine_points (dict): The predetected spine points of interest.
 
     Returns:
-        float: Positive if resulting direction is right, negative if left. 
+        float: A value indicating the facing direction
+               > 0 for right, < 0 for left.
     '''
     # Unpack args
-    left_toe = spine_points['ltoe']
-    right_toe = spine_points['rtoe']
-    ankles = spine_points['ankles']
+    left_toe = spine_points['ltoe'].coords()
+    right_toe = spine_points['rtoe'].coords()
+    ankles = spine_points['middle_ankles'].coords()
 
     toes_x = ((left_toe + right_toe) / 2)[0]
     ankles_x = ankles[0]
