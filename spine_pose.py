@@ -55,6 +55,7 @@ from pose_tools import (
     confirm_side_pose,
     find_pose_orientation,
     find_closest_point,
+    find_furthest_point,
     find_green_points,
 )
 from keypoints import Keypoint, Keypoints
@@ -163,13 +164,12 @@ if __name__ == "__main__":
             print(f'Warning: Unrecognized pose type "{pose_type}" in file name. Skipping this image.')
             continue  # Skip if pose type is not recognized
         
-        
         if is_side:
             segmented_human = get_segmented_human_img(img, model_human, CONFIDENCE_HUMAN)
             # Find the closest contour points
             closest_point_c7 = find_closest_point(segmented_human, spine_points['c7'].coords(), pose_orientation)
             closest_point_l5 = find_closest_point(segmented_human, spine_points['l5'].coords(), pose_orientation)
-            
+
             # When moving both L5 equivalently as C7
             closest_point_c7_vec = spine_points['c7'].coords() - closest_point_c7
             equiv_point_l5 = spine_points['l5'].coords() - closest_point_c7_vec
@@ -182,31 +182,39 @@ if __name__ == "__main__":
             # Save pose angle images based on the side pose orientation
             # Left side
             if pose_orientation > 0:
-                img1, img1_ang = get_pose_angle_img(img, spine_points, 'newc7', 'newl5', 'lankle')
-                img2, img2_ang = get_pose_angle_img(img, spine_points, 'newc7', 'equivl5', 'lankle')
+                # Total CC
+                img1, img1_ang = get_pose_angle_img(img, spine_points, 'newc7', 'equivl5', 'lankle')
+                # Upper CC
+                furthest_point = find_furthest_point(segmented_human, spine_points['c7'].coords(), spine_points['equivl5'].coords(), pose_orientation)
+                spine_points['furthest'] = Keypoint('furthest', furthest_point[0], furthest_point[1])
+                img2, img2_ang = get_pose_angle_img(img, spine_points, 'newc7', 'furthest', 'equivl5')
+
             # Right side
             elif pose_orientation < 0:
-                img1, img1_ang = get_pose_angle_img(img, spine_points, 'newc7', 'newl5', 'rankle')
-                img2, img2_ang = get_pose_angle_img(img, spine_points, 'newc7', 'equivl5', 'rankle')
-
-            print(f'Debug:\nimg1 indep angle: {img1_ang}\nimg2 equiv angle: {img2_ang}\nground truth angle: {gt_angles}')
-            cv2.imwrite(rename_file_path(output_path, 'indep'), img1)
-            cv2.imwrite(rename_file_path(output_path, 'equiv'), img2)
+                # Total CC
+                img1, img1_ang = get_pose_angle_img(img, spine_points, 'newc7', 'equivl5', 'rankle')
+                # Upper CC
+                furthest_point = find_furthest_point(segmented_human, spine_points['newc7'].coords(), spine_points['equivl5'].coords(), pose_orientation)
+                spine_points['furthest'] = Keypoint('furthest', furthest_point[0], furthest_point[1])
+                img2, img2_ang = get_pose_angle_img(img, spine_points, 'newc7', 'furthest', 'equivl5')
+            
+            print(f'Debug: totalCC: {img1_ang} upperCC: {img2_ang} gt: {gt_angles}')
+            cv2.imwrite(rename_file_path(output_path, '_TotalCC'), img1)
+            cv2.imwrite(rename_file_path(output_path, '_UpperCC'), img2)
         # Front
         elif is_front:
             # Save pose angle images for front pose
-            img1, img1_ang = get_pose_angle_img(img, spine_points, 'c7', 'l5', 'middle_toes')
-            img2, img2_ang = get_pose_angle_img(img, spine_points, 'middle_shoulders', 'middle_hips', 'middle_toes')
+            img1, img1_ang = get_pose_angle_img(img, spine_points, 'jugulum', 'symphysis', 'middle_toes')
 
-            print(f'Debug:\nimg1 default angle: {img1_ang}\nimg2 estimated angle: {img2_ang}\nground truth angle: {gt_angles}')
-            cv2.imwrite(rename_file_path(output_path, 'default'), img1)
-            cv2.imwrite(rename_file_path(output_path, 'estimated'), img2)
+            print(f'Debug: pisa: {img1_ang} gt: {gt_angles}')
+            cv2.imwrite(rename_file_path(output_path, '_Pisa'), img1)
+
         # Back
         elif not is_front:
             # Save pose angle images for back pose
             img1, img1_ang = get_pose_angle_img(img, spine_points, 'c7', 'l5', 'middle_ankles')
 
-            print(f'Debug:\nimg1 default angle: {img1_ang}\nground turth angle: {gt_angles}')
+            print(f'Debug: back: {img1_ang} gt: {gt_angles}')
             cv2.imwrite(rename_file_path(output_path, 'default'), img1)
 
     print(f'\nInfo: Done\nInfo: Saved to: {output_dir.resolve()}')

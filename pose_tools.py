@@ -12,8 +12,6 @@ import cv2
 import numpy as np
 from ultralytics import YOLO
 from spinepose import SpinePoseEstimator
-from spinepose.metainfo import metainfo
-from argparse import ArgumentParser
 
 # --- LOCAL IMPORTS ---
 from keypoints import Keypoint, Keypoints
@@ -275,6 +273,84 @@ def find_closest_point(seg_img: np.ndarray, point: np.ndarray, direction: float)
 
     return closest_pt
 
+
+def find_furthest_point(seg_img: np.ndarray, p1: np.ndarray, p2: np.ndarray, direction: float) -> np.ndarray | None:
+    """
+    Finds the contour point on a segmented image that is furthest from a line segment,
+    constrained to one side of the line and between the line's endpoints.
+
+    This is designed to find the point of maximum curvature on a person's back.
+
+    Args:
+        seg_img (np.ndarray): The image with a person segmented in green.
+        p1 (np.ndarray): The first point defining the line (e.g., L5 vertebra) as [x, y].
+        p2 (np.ndarray): The second point defining the line (e.g., C7 vertebra) as [x, y].
+        direction (float): A value indicating which side of the line to search.
+                           The sign determines the side relative to the vector p1->p2.
+                           e.g., < 0 for right/above, > 0 for left/below.
+
+    Returns:
+        np.ndarray | None: The [x, y] coordinates of the furthest contour point
+                           that meets the criteria. Returns None if no suitable
+                           point is found.
+    """
+    # Create a binary mask from the green segmentation
+    lower_green = np.array([0, 254, 0])
+    upper_green = np.array([0, 255, 0])
+    mask = cv2.inRange(seg_img, lower_green, upper_green)
+
+    # Find contours in the mask
+    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+
+    if not contours:
+        # Return None if no contours were detected in the image
+        return None
+
+    # Combine all contour points into a single array
+    all_contour_points = np.vstack(contours).squeeze()
+    
+    # Filter points to be between the perpendiculars of p1 and p2
+    line_vec = p2 - p1
+    point_vecs = all_contour_points - p1
+    
+    # Project contour points onto the line vector
+    line_len_sq = np.dot(line_vec, line_vec)
+    
+    # t represents the projection's position along the line segment (0=p1, 1=p2)
+    t = np.dot(point_vecs, line_vec) / line_len_sq
+    
+    # Create a mask for points that lie between p1 and p2
+    between_mask = (t >= 0) & (t <= 1)
+
+    # Filter points by the specified direction (which side of the line)
+    # The sign of the cross product determines which side of the line a point is on.
+    cross_products = np.cross(line_vec, point_vecs)
+    
+    if direction < 0:
+        direction_mask = cross_products > 0
+    else:
+        direction_mask = cross_products < 0
+
+    # Combine masks to get the final set of candidate points
+    final_mask = between_mask & direction_mask
+    
+    candidate_points = all_contour_points[final_mask]
+    
+    if candidate_points.size == 0:
+        # Return None if no points satisfy both conditions
+        return None
+
+    # Calculate the perpendicular distance for the candidate points only
+    candidate_cross_products = cross_products[final_mask]
+    distances = np.abs(candidate_cross_products) / np.linalg.norm(line_vec)
+
+    # Find the index of the point with the maximum distance among the candidates
+    furthest_candidate_index = np.argmax(distances)
+
+    # Get the coordinates of the furthest point
+    furthest_pt = candidate_points[furthest_candidate_index]
+
+    return furthest_pt
 
 
 def find_green_points(img: np.ndarray) -> np.ndarray:

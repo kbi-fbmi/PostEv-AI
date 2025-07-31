@@ -78,10 +78,18 @@ class Keypoints(Keypoint):
             'lhip' : Keypoint('left_hip', self.keypoints[11, 0], self.keypoints[11, 1], self.scores[11]),
             # Right hip from spine pose model
             'rhip' : Keypoint('right_hip', self.keypoints[12, 0], self.keypoints[12, 1], self.scores[12]),
-            # Middle hip point (average of left and right hips)
-            'middle_hips' : Keypoint('middle_hips', (self.keypoints[11, 0] + self.keypoints[12, 0]) / 2,
+            # Symphysis point (average of left and right hips)
+            'symphysis' : Keypoint('symphysis', (self.keypoints[11, 0] + self.keypoints[12, 0]) / 2,
                                           (self.keypoints[11, 1] + self.keypoints[12, 1]) / 2,
-                                          (self.scores[11] + self.scores[12]) / 2),         
+                                          (self.scores[11] + self.scores[12]) / 2),
+            # Left clavicle from spine pose model
+            'lclavicle' : Keypoint('left_clavicle', self.keypoints[33, 0], self.keypoints[33, 1], self.scores[33]),
+            # Right clavicle from spine pose model
+            'rclavicle' : Keypoint('right_clavicle', self.keypoints[34, 0], self.keypoints[34, 1], self.scores[34]),
+            # Jugulum point (average of left and right clavicles)
+            'jugulum' : Keypoint('jugulum', (self.keypoints[33, 0] + self.keypoints[34, 0]) / 2,
+                                          (self.keypoints[33, 1] + self.keypoints[34, 1]) / 2,
+                                          (self.scores[33] + self.scores[34]) / 2),
         }
         return self.keypoints_dict
 
