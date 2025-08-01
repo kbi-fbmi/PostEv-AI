@@ -39,6 +39,15 @@ def load_args() -> ArgumentParser.parse_args:
         help='Specify the output directory to save blurred images.',
         required=True
     )
+    parser.add_argument(
+        '-gt',
+        '--ground-truth',
+        type=bool,
+        help='Enable ground truth mode to compare with GT data.',
+        required=False,
+        default=False
+    )
+
     return parser.parse_args()
 
 
@@ -103,12 +112,15 @@ def load_pose_json(json_path: str | Path) -> tuple[dict, dict]:
     points = {}
     if "angle" in data and "points" in data["angle"]:
         for point in data['angle']["points"]:
-            points[point["info"]] = Keypoint(
-                name = point["info"],
-                x = point["x"],
-                y = point["y"],
-                score = 10
-            )
+            if point["x"] == None and point["y"] == None:
+                continue
+            else:
+                points[point["info"]] = Keypoint(
+                    name = point["info"],
+                    x = point["x"],
+                    y = point["y"],
+                    score = 10
+                )
 
     # Extract angles
     angles = {}

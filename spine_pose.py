@@ -1,8 +1,7 @@
 '''
-Tool to anonymize faces, detect human contour and spine pose from image directories using:
-    1. A pretrained YOLOv11 face model                      (https://github.com/akanametov/yolo-face/tree/dev).
-    2. A pretrained spine pose estimator                    (https://github.com/saifkhichi96/spinepose).
-    3. A pretrained YOLOv11 human segmentation model        (https://docs.ultralytics.com/models/yolo11/#__tabbed_1_2)
+Tool to estimate human spine pose from image directories using:
+    1. A pretrained spine pose estimator                    (https://github.com/saifkhichi96/spinepose).
+    2. A pretrained YOLOv11 human segmentation model        (https://docs.ultralytics.com/models/yolo11/#__tabbed_1_2)
 
 Args:
     -i/--input: Specify the input directory path (relative or absolute)
@@ -23,6 +22,7 @@ from argparse import ArgumentParser
 from pathlib import Path
 import sys
 import warnings
+import json
 
 # --- LOCAL IMPORTS ---
 from utils import (
@@ -56,6 +56,7 @@ from pose_tools import (
     find_pose_orientation,
     find_closest_point,
     find_furthest_point,
+    update_statistics,
     find_green_points,
 )
 from keypoints import Keypoint, Keypoints
@@ -101,6 +102,16 @@ if __name__ == "__main__":
 
     print(f'\nFound {len(image_paths)} images to process...')
 
+    # Load ground truth mode
+    ground_truth_mode = args.ground_truth
+    if ground_truth_mode:
+        print('''Info: Ground truth mode enabled.
+              Will compare estimated points with GT data.
+              Ensure each GT JSON file is present in the same directory as the corresponding image and has the same file name.''')
+        # Initialize statistics
+        statistics = {}
+
+
     for i, img_path in enumerate(image_paths, 1):
         print(f'\n[{i}/{len(image_paths)}] Processing: {img_path.name}')
         
@@ -120,10 +131,12 @@ if __name__ == "__main__":
         # Get the human pose from file name
         pose_type = read_file_name_last_char(img_path.name)
 
-        # Read the pose data from json
-        json_path = img_path.with_suffix('.json')
-        if json_path.exists():
-            gt_points, gt_angles = load_pose_json(json_path)
+        if ground_truth_mode:
+            # Read the pose data from json
+            json_path = img_path.with_suffix('.json')
+            if json_path.exists():
+                print(f'Debug: Loading ground truth from: {json_path}')
+                gt_points, gt_angles = load_pose_json(json_path)
 
         # Get the spine points
         spine_points = get_spine_points(img)
@@ -198,23 +211,41 @@ if __name__ == "__main__":
                 spine_points['furthest'] = Keypoint('furthest', furthest_point[0], furthest_point[1])
                 img2, img2_ang = get_pose_angle_img(img, spine_points, 'newc7', 'furthest', 'equivl5')
             
-            print(f'Debug: totalCC: {img1_ang} upperCC: {img2_ang} gt: {gt_angles}')
+            if ground_truth_mode:
+                print(f'Debug: totalCC: {img1_ang} upperCC: {img2_ang} gt: {gt_angles}')
+
             cv2.imwrite(rename_file_path(output_path, '_TotalCC'), img1)
             cv2.imwrite(rename_file_path(output_path, '_UpperCC'), img2)
         # Front
         elif is_front:
             # Save pose angle images for front pose
             img1, img1_ang = get_pose_angle_img(img, spine_points, 'jugulum', 'symphysis', 'middle_toes')
+            # Pisa
+            if ground_truth_mode:
+                print(f'Debug: pisa: {img1_ang} gt: {gt_angles}')
 
-            print(f'Debug: pisa: {img1_ang} gt: {gt_angles}')
             cv2.imwrite(rename_file_path(output_path, '_Pisa'), img1)
 
         # Back
         elif not is_front:
             # Save pose angle images for back pose
             img1, img1_ang = get_pose_angle_img(img, spine_points, 'c7', 'l5', 'middle_ankles')
+            # Back
+            if ground_truth_mode:
+                print(f'Debug: back: {img1_ang} gt: {gt_angles}')
 
-            print(f'Debug: back: {img1_ang} gt: {gt_angles}')
-            cv2.imwrite(rename_file_path(output_path, 'default'), img1)
+            cv2.imwrite(rename_file_path(output_path, '_Back'), img1)
+        
+        if ground_truth_mode:
+            # Update statistics
+            update_statistics(statistics, img_path.name, pose_type, spine_points,gt_points, gt_angles)
 
-    print(f'\nInfo: Done\nInfo: Saved to: {output_dir.resolve()}')
+    if ground_truth_mode:
+        # Save statistics
+        # Save the statistics to a JSON file
+        statistics_path = Path.cwd() / 'statistics.json'
+        with open(statistics_path, 'w') as f:
+            json.dump(statistics, f, indent=4)
+        print(f'Debug: Saved statistics to: {statistics_path}')
+
+    print(f'\nInfo: Done\nInfo: Proccessed images saved to: {output_dir.resolve()}')

@@ -54,10 +54,6 @@ def get_spine_points(img: np.ndarray) -> dict:
     keypoints, scores = estimator.estimate(img, bboxes)
     
     spine_points = Keypoints(keypoints[0], scores[0]).init_keypoint_dict()
-
-    for key, point in spine_points.items():
-        if point.score < score_minimum:
-            print(f"Warning: {key} point score {point.score:.2f} is below the minimum threshold of {score_minimum}.")
     
     return spine_points
 
@@ -353,8 +349,82 @@ def find_furthest_point(seg_img: np.ndarray, p1: np.ndarray, p2: np.ndarray, dir
     return furthest_pt
 
 
-def find_green_points(img: np.ndarray) -> np.ndarray:
+# --- STATISTICS
+def update_statistics(statistics: dict, img_name: str, pose_type : str, spine_points : dict, gt_points : dict, gt_angles : dict) -> None:
+    '''Updates the statistics dictionary with the given image data.
 
+    Args:
+        statistics (dict): The statistics dictionary to update.
+        img_name (str): The name of the image being processed.
+        gt_points (dict): The ground truth points from the JSON file.
+        gt_angles (dict): The ground truth angles from the JSON file.
+        spine_points (dict): The detected spine points of interest.
+    '''
+    if pose_type == 'F':
+        statistics[img_name] = {
+            # Pisa
+            'Pose' : 'Front',
+            'Midpoint feet difference x': float(spine_points['middle_toes'].x - gt_points['Midpoint feet'].x),
+            'Midpoint feet difference y': float(spine_points['middle_toes'].y - gt_points['Midpoint feet'].y),
+            'Jugulum difference x': float(spine_points['jugulum'].x - gt_points['Jugulum'].x),
+            'Jugulum difference y': float(spine_points['jugulum'].y - gt_points['Jugulum'].y),
+            'Symphysis difference x': float(spine_points['symphysis'].x - gt_points['Symphysis'].x),
+            'Symphysis difference y': float(spine_points['symphysis'].y - gt_points['Symphysis'].y)
+            }
+    elif pose_type == 'B':
+        statistics[img_name] = {
+            # Back
+            'Pose' : 'Back',
+            'Midpoint ankles difference x': float(spine_points['middle_ankles'].x - gt_points['MA'].x),
+            'Midpoint ankles difference y': float(spine_points['middle_ankles'].y - gt_points['MA'].y),
+            'L5 difference x': float(spine_points['l5'].x - gt_points['L5'].x),
+            'L5 difference y': float(spine_points['l5'].y - gt_points['L5'].y),
+            'C7 difference x': float(spine_points['c7'].x - gt_points['C1'].x),
+            'C7 difference y': float(spine_points['c7'].y - gt_points['C1'].y)
+            }
+    elif pose_type == 'L':
+        statistics[img_name] = {
+            'Pose' : 'Left',
+            # Total CC
+            'LM difference x': float(spine_points['lankle'].x - gt_points['LM'].x),
+            'LM difference y': float(spine_points['lankle'].y - gt_points['LM'].y),
+            'L5 difference x': float(spine_points['l5'].x - gt_points['L5'].x),
+            'L5 difference y': float(spine_points['l5'].y - gt_points['L5'].y),
+            'C7 difference x': float(spine_points['c7'].x - gt_points['C7'].x),
+            'C7 difference y': float(spine_points['c7'].y - gt_points['C7'].y),
+            # Upper CC
+            'L5 difference x': float(spine_points['l5'].x - gt_points['L5'].x),
+            'L5 difference y': float(spine_points['l5'].y - gt_points['L5'].y),
+            'Furthest difference x': float(spine_points['furthest'].x - gt_points.get('FC', Keypoint('FC', 0, 0)).x),
+            'Furthest difference y': float(spine_points['furthest'].y - gt_points.get('FC', Keypoint('FC', 0, 0)).y),
+            'C7 difference x': float(spine_points['c7'].x - gt_points['C7'].x),
+            'C7 difference y': float(spine_points['c7'].y - gt_points['C7'].y),
+        }
+    if pose_type == 'R':
+        statistics[img_name] = {
+            'Pose' : 'Right',
+            # Total CC
+            'LM difference x': float(spine_points['rankle'].x - gt_points['LM'].x),
+            'LM difference y': float(spine_points['rankle'].y - gt_points['LM'].y),
+            'L5 difference x': float(spine_points['l5'].x - gt_points['L5'].x),
+            'L5 difference y': float(spine_points['l5'].y - gt_points['L5'].y),
+            'C7 difference x': float(spine_points['c7'].x - gt_points['C7'].x),
+            'C7 difference y': float(spine_points['c7'].y - gt_points['C7'].y),
+            # Upper CC
+            'L5 difference x': float(spine_points['l5'].x - gt_points['L5'].x),
+            'L5 difference y': float(spine_points['l5'].y - gt_points['L5'].y),
+            'Furthest difference x': float(spine_points['furthest'].x - gt_points.get('FC', Keypoint('FC', 0, 0)).x),
+            'Furthest difference y': float(spine_points['furthest'].y - gt_points.get('FC', Keypoint('FC', 0, 0)).y),
+            'C7 difference x': float(spine_points['c7'].x - gt_points['C7'].x),
+            'C7 difference y': float(spine_points['c7'].y - gt_points['C7'].y),
+        }
+
+
+def find_green_points(img: np.ndarray) -> np.ndarray:
+    '''
+    Finds all green points in the image. Was used on images of blender rendered humans
+    with green ground truth markers.
+    '''
     results = []
     # Constants
     lower_green = np.array([35, 100, 100])
