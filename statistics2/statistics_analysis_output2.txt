@@ -1,0 +1,124 @@
+
+=== Front Pose Error Summary ===
+                                   mean        std        min         max
+Midpoint feet difference x     4.582477  21.907479 -30.700044   49.481398
+Midpoint feet difference y   -14.149651  32.576880 -44.825865  168.338497
+Jugulum difference x          -6.853361   9.917749 -21.623007   21.216167
+Jugulum difference y          93.488264  28.410611  28.054984  133.707677
+Symphysis difference x         1.593314   9.631691 -16.239430   22.077930
+Symphysis difference y        55.788854  41.791897 -39.135857  141.060385
+Pisa angle difference          1.298744   4.123054  -2.209977   25.168348
+LM difference x                     NaN        NaN        NaN         NaN
+LM difference y                     NaN        NaN        NaN         NaN
+L5 difference x                     NaN        NaN        NaN         NaN
+L5 difference y                     NaN        NaN        NaN         NaN
+C7 difference x                     NaN        NaN        NaN         NaN
+C7 difference y                     NaN        NaN        NaN         NaN
+Total CC angle difference           NaN        NaN        NaN         NaN
+Furthest difference x               NaN        NaN        NaN         NaN
+Furthest difference y               NaN        NaN        NaN         NaN
+Upper CC angle difference           NaN        NaN        NaN         NaN
+Midpoint ankles difference x        NaN        NaN        NaN         NaN
+Midpoint ankles difference y        NaN        NaN        NaN         NaN
+Back angle difference               NaN        NaN        NaN         NaN
+
+=== Back Pose Error Summary ===
+                                    mean        std         min        max
+Midpoint feet difference x           NaN        NaN         NaN        NaN
+Midpoint feet difference y           NaN        NaN         NaN        NaN
+Jugulum difference x                 NaN        NaN         NaN        NaN
+Jugulum difference y                 NaN        NaN         NaN        NaN
+Symphysis difference x               NaN        NaN         NaN        NaN
+Symphysis difference y               NaN        NaN         NaN        NaN
+Pisa angle difference                NaN        NaN         NaN        NaN
+LM difference x                      NaN        NaN         NaN        NaN
+LM difference y                      NaN        NaN         NaN        NaN
+L5 difference x                 2.875937  11.699486  -19.084532  25.456441
+L5 difference y                 5.779856  48.116584  -86.187792  90.149704
+C7 difference x                 5.214724  12.059469  -20.144394  30.862691
+C7 difference y                59.327287  19.764943   17.408623  95.880581
+Total CC angle difference            NaN        NaN         NaN        NaN
+Furthest difference x                NaN        NaN         NaN        NaN
+Furthest difference y                NaN        NaN         NaN        NaN
+Upper CC angle difference            NaN        NaN         NaN        NaN
+Midpoint ankles difference x    2.323213   6.590676   -9.842769  19.087702
+Midpoint ankles difference y -120.797759  14.941480 -157.180681 -93.981935
+Back angle difference           5.755635   7.502615   -0.255515  29.633941
+
+=== Left Pose Error Summary ===
+                                    mean         std         min          max
+Midpoint feet difference x           NaN         NaN         NaN          NaN
+Midpoint feet difference y           NaN         NaN         NaN          NaN
+Jugulum difference x                 NaN         NaN         NaN          NaN
+Jugulum difference y                 NaN         NaN         NaN          NaN
+Symphysis difference x               NaN         NaN         NaN          NaN
+Symphysis difference y               NaN         NaN         NaN          NaN
+Pisa angle difference                NaN         NaN         NaN          NaN
+LM difference x               -35.606318   12.879880  -62.942513    -3.643779
+LM difference y               -15.045470   21.058144  -63.437208    33.413497
+L5 difference x              -207.215129   41.572082 -320.673666  -127.962536
+L5 difference y                50.747315   52.018360  -84.767253   143.974454
+C7 difference x              -115.801534   17.714264 -154.018142   -75.918150
+C7 difference y                76.633454   11.707527   53.717154   106.341248
+Total CC angle difference      -3.621208    3.924660  -18.413753    -0.072448
+Furthest difference x          81.165562  446.662654  -16.779905  3480.000000
+Furthest difference y         -29.971301  206.013202 -190.488028  1494.000000
+Upper CC angle difference     -83.533576    5.836059  -89.986834   -63.503873
+Midpoint ankles difference x         NaN         NaN         NaN          NaN
+Midpoint ankles difference y         NaN         NaN         NaN          NaN
+Back angle difference                NaN         NaN         NaN          NaN
+
+=== Right Pose Error Summary ===
+                                    mean         std         min          max
+Midpoint feet difference x           NaN         NaN         NaN          NaN
+Midpoint feet difference y           NaN         NaN         NaN          NaN
+Jugulum difference x                 NaN         NaN         NaN          NaN
+Jugulum difference y                 NaN         NaN         NaN          NaN
+Symphysis difference x               NaN         NaN         NaN          NaN
+Symphysis difference y               NaN         NaN         NaN          NaN
+Pisa angle difference                NaN         NaN         NaN          NaN
+LM difference x                36.284426   11.584913    9.974072    61.743065
+LM difference y               -29.074891   22.620313  -67.931224    23.082270
+L5 difference x               203.295546   40.484216  123.559913   301.129129
+L5 difference y                45.612872   41.882983  -55.757721   125.714905
+C7 difference x               124.500194   21.795421   76.540287   171.863134
+C7 difference y                64.040068   18.154562   23.422851    99.354384
+Total CC angle difference      -3.356001    3.364923  -18.248480    -0.118587
+Furthest difference x          -0.449592  371.766942  -99.926467  2827.000000
+Furthest difference y          -0.144115  231.181548 -484.184885  1192.000000
+Upper CC angle difference     -79.858689   11.224090  -89.995178   -27.200047
+Midpoint ankles difference x         NaN         NaN         NaN          NaN
+Midpoint ankles difference y         NaN         NaN         NaN          NaN
+Back angle difference                NaN         NaN         NaN          NaN
+
+=== Overall Error Summary ===
+                                    mean         std         min          max
+Midpoint feet difference x      4.582477   21.907479  -30.700044    49.481398
+Midpoint feet difference y    -14.149651   32.576880  -44.825865   168.338497
+Jugulum difference x           -6.853361    9.917749  -21.623007    21.216167
+Jugulum difference y           93.488264   28.410611   28.054984   133.707677
+Symphysis difference x          1.593314    9.631691  -16.239430    22.077930
+Symphysis difference y         55.788854   41.791897  -39.135857   141.060385
+Pisa angle difference           1.298744    4.123054   -2.209977    25.168348
+LM difference x                 0.339054   38.101408  -62.942513    61.743065
+LM difference y               -22.060180   22.872878  -67.931224    33.413497
+L5 difference x                -0.750859  181.888686 -320.673666   301.129129
+L5 difference y                37.580034   50.666181  -86.187792   143.974454
+C7 difference x                 4.565679  105.942407 -154.018142   171.863134
+C7 difference y                67.584392   17.938071   17.408623   106.341248
+Total CC angle difference      -3.488605    3.642564  -18.413753    -0.072448
+Furthest difference x          40.357985  411.241244  -99.926467  3480.000000
+Furthest difference y         -15.057708  218.551079 -484.184885  1494.000000
+Upper CC angle difference     -81.696133    9.096814  -89.995178   -27.200047
+Midpoint ankles difference x    2.323213    6.590676   -9.842769    19.087702
+Midpoint ankles difference y -120.797759   14.941480 -157.180681   -93.981935
+Back angle difference           5.755635    7.502615   -0.255515    29.633941
+
+=== Outlier Report (values > 3 std from mean) ===
+Midpoint feet difference y: 1 outliers: ['PD_147_M1F.png']
+Pisa angle difference: 1 outliers: ['PD_67_M1F.png']
+Total CC angle difference: 4 outliers: ['PD_67_M2L.png', 'PD_67_E2L.png', 'PD_67_M1L.png', 'PD_67_M2R.png']
+Furthest difference x: 2 outliers: ['PD_35_E2L.png', 'PD_84_R2R.png']
+Furthest difference y: 2 outliers: ['PD_35_E2L.png', 'PD_84_R2R.png']
+Upper CC angle difference: 2 outliers: ['PD_162_E1R.png', 'PD_162_R1R.png']
+Back angle difference: 2 outliers: ['PD_67_R1B.png', 'PD_152_M2B.png']
