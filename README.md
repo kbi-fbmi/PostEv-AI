@@ -33,7 +33,7 @@ Before running the script, ensure you have the following installed:
     ```bash
     # When cloning
     git clone https://gitlab.ciirc.cvut.cz/rop-main/projects/posecheckpd.git
-    cd facial-blur
+    cd posecheckpd
     ```
 
 2.  **Install Python dependencies:**

@@ -45,7 +45,8 @@ FEATHER_STD_DEV = 7.5
 
 # Ratio controlling how much to enlarge the detected face bounding box before blurring.
 # Useful to ensure the blur covers the entire face and some surrounding area.
-ENLARGE = 0.75
+ENLARGE_WIDTH = 0.7
+ENLARGE_HEIGHT = 0.35
 
 # Size of the elliptical structuring element used for morphological operations (erosion/dilation).
 # Affects the shape and area of the blurred region.

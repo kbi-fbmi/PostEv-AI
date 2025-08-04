@@ -15,7 +15,8 @@ from ultralytics import YOLO
 from constants import (
     CONFIDENCE_FACE,
     CONFIDENCE_HUMAN,
-    ENLARGE,
+    ENLARGE_WIDTH,
+    ENLARGE_HEIGHT,
     BLUR_STD_DEV,
     FEATHERING,
     FEATHER_STD_DEV,
@@ -44,12 +45,13 @@ def segment_human_pixels(img: np.ndarray, model: YOLO, confidence: float) -> np.
     return None
 
 
-def enlrage_box(box: tuple[int, int, int, int], amount: float) -> tuple[int, int, int, int]:
+def enlarge_box(box: tuple[int, int, int, int], amount_x: float, amount_y: float) -> tuple[int, int, int, int]:
     """Enlarges a bounding box by a given percentage from its center.
 
     Args:
         box (tuple[int, int, int, int]): The input box as (x1, y1, x2, y2).
-        amount (float): The amount to enlarge the box by (e.g., 1 for 100%).
+        amount_x (float): The amount to enlarge the box by (e.g., 1 for 100%) in the x direction.
+        amount_y (float): The amount to enlarge the box by (e.g., 1 for 100%) in the y direction.
 
     Returns:
         tuple[int, int, int, int]: The coordinates of the new, enlarged box.
@@ -58,10 +60,10 @@ def enlrage_box(box: tuple[int, int, int, int], amount: float) -> tuple[int, int
     width, height = x2 - x1, y2 - y1
 
     # Calculate enlarged box
-    new_x1 = int(x1 - width * amount / 2)
-    new_y1 = int(y1 - height * amount / 2)
-    new_x2 = int(x2 + width * amount / 2)
-    new_y2 = int(y2 + height * amount / 2)
+    new_x1 = int(x1 - width * amount_x / 2)
+    new_y1 = int(y1 - height * amount_y / 2)
+    new_x2 = int(x2 + width * amount_x / 2)
+    new_y2 = int(y2 + height * amount_y / 2)
 
     return new_x1, new_y1, new_x2, new_y2
 
@@ -93,8 +95,6 @@ def polygon_opening(
 
     # Define elliptical structuring element
     kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (structuring_element_size, structuring_element_size))
-    #kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (height // structuring_element_size, width // structuring_element_size))
-
 
     # Perform Erosion
     eroded_polygon_image = cv2.erode(blank_image, kernel, erosion_iter)
@@ -119,7 +119,8 @@ def blur_faces(img: np.ndarray,
                model_human: YOLO,
                confidence_face: float = CONFIDENCE_FACE,
                confidence_human: float = CONFIDENCE_HUMAN,
-               enlarge: float = ENLARGE,
+               enlarge_x: float = ENLARGE_WIDTH,
+               enlarge_y: float = ENLARGE_HEIGHT,
                blur_std_dev: int = BLUR_STD_DEV,
                feathering: float = FEATHERING,
                feather_std_dev: int = FEATHER_STD_DEV
@@ -150,8 +151,8 @@ def blur_faces(img: np.ndarray,
             continue
 
         for bb in r.boxes.xyxy:
-            x1, y1, x2, y2 = enlrage_box(map(int, bb[:4]), enlarge)
-            
+            x1, y1, x2, y2 = enlarge_box(map(int, bb[:4]), enlarge_x, enlarge_y)
+
             # Isolate the face region
             face_roi = img_out[y1:y2, x1:x2]
             if face_roi.size == 0:
