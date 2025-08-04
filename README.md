@@ -121,10 +121,10 @@ Run the script from your terminal, providing the input and output directories:
 python spine_pose.py -i <input_directory_path> -o <output_directory_path>
 
 # When running on annotated data use:
-python spine_pose.py -i <input_directory_path> -o <output_directory_path> --ground-truth-mode
+python spine_pose.py -i <input_directory_path> -o <output_directory_path> --ground-truth-mode true
 
 # Or use:
-python spine_pose.py -i <input_directory_path> -o <output_directory_path> -gt
+python spine_pose.py -i <input_directory_path> -o <output_directory_path> -gt true
 ```
 
 ## Example
@@ -137,7 +137,7 @@ python spine_pose.py -i ./my_input_folder -o ./my_output_folder
 python spine_pose.py -i /home/user/project/my_input_folder -o /home/user/project/my_output_folder
 
 # Using ground truth mode with annotated data
-python spine_pose.py -i /home/user/project/my_input_folder -o /home/user/project/my_output_folder --ground-truth-mode
+python spine_pose.py -i /home/user/project/my_input_folder -o /home/user/project/my_output_folder --ground-truth-mode true 
 ```
 
 ## Output

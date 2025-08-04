@@ -106,7 +106,7 @@ if __name__ == "__main__":
     ground_truth_mode = args.ground_truth
     if ground_truth_mode:
         print('''Info: Ground truth mode enabled.
-              Will compare estimated points with GT data.
+              Will compare estimated spine points with GT data.
               Ensure each GT JSON file is present in the same directory as the corresponding image and has the same file name.''')
         # Initialize statistics
         statistics = {}

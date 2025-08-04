@@ -369,7 +369,10 @@ def update_statistics(statistics: dict, img_name: str, pose_type : str, spine_po
             'Jugulum difference x': float(spine_points['jugulum'].x - gt_points['Jugulum'].x),
             'Jugulum difference y': float(spine_points['jugulum'].y - gt_points['Jugulum'].y),
             'Symphysis difference x': float(spine_points['symphysis'].x - gt_points['Symphysis'].x),
-            'Symphysis difference y': float(spine_points['symphysis'].y - gt_points['Symphysis'].y)
+            'Symphysis difference y': float(spine_points['symphysis'].y - gt_points['Symphysis'].y),
+            'Pisa angle difference': float(gt_angles['pisa'] - calculate_pose_angle(spine_points['jugulum'].coords(),
+                                                                                    spine_points['symphysis'].coords(),
+                                                                                    spine_points['middle_toes'].coords()))
             }
     elif pose_type == 'B':
         statistics[img_name] = {
@@ -380,7 +383,10 @@ def update_statistics(statistics: dict, img_name: str, pose_type : str, spine_po
             'L5 difference x': float(spine_points['l5'].x - gt_points['L5'].x),
             'L5 difference y': float(spine_points['l5'].y - gt_points['L5'].y),
             'C7 difference x': float(spine_points['c7'].x - gt_points['C1'].x),
-            'C7 difference y': float(spine_points['c7'].y - gt_points['C1'].y)
+            'C7 difference y': float(spine_points['c7'].y - gt_points['C1'].y),
+            'Back angle difference': float(gt_angles['back'] - calculate_pose_angle(spine_points['c7'].coords(),
+                                                                                    spine_points['l5'].coords(),
+                                                                                    spine_points['middle_ankles'].coords()))
             }
     elif pose_type == 'L':
         statistics[img_name] = {
@@ -392,6 +398,9 @@ def update_statistics(statistics: dict, img_name: str, pose_type : str, spine_po
             'L5 difference y': float(spine_points['l5'].y - gt_points['L5'].y),
             'C7 difference x': float(spine_points['c7'].x - gt_points['C7'].x),
             'C7 difference y': float(spine_points['c7'].y - gt_points['C7'].y),
+            'Total CC angle difference': float(gt_angles.get('TotalCC', 0) - calculate_pose_angle(spine_points['c7'].coords(),
+                                                                                    spine_points['l5'].coords(),
+                                                                                    spine_points['lankle'].coords())),
             # Upper CC
             'L5 difference x': float(spine_points['l5'].x - gt_points['L5'].x),
             'L5 difference y': float(spine_points['l5'].y - gt_points['L5'].y),
@@ -399,6 +408,9 @@ def update_statistics(statistics: dict, img_name: str, pose_type : str, spine_po
             'Furthest difference y': float(spine_points['furthest'].y - gt_points.get('FC', Keypoint('FC', 0, 0)).y),
             'C7 difference x': float(spine_points['c7'].x - gt_points['C7'].x),
             'C7 difference y': float(spine_points['c7'].y - gt_points['C7'].y),
+            'Upper CC angle difference': float(gt_angles.get('UpperCC', 0) - calculate_pose_angle(spine_points['c7'].coords(),
+                                                                                    spine_points['furthest'].coords(),
+                                                                                    spine_points['l5'].coords()))
         }
     if pose_type == 'R':
         statistics[img_name] = {
@@ -410,6 +422,9 @@ def update_statistics(statistics: dict, img_name: str, pose_type : str, spine_po
             'L5 difference y': float(spine_points['l5'].y - gt_points['L5'].y),
             'C7 difference x': float(spine_points['c7'].x - gt_points['C7'].x),
             'C7 difference y': float(spine_points['c7'].y - gt_points['C7'].y),
+            'Total CC angle difference': float(gt_angles.get('TotalCC', 0) - calculate_pose_angle(spine_points['c7'].coords(),
+                                                                                    spine_points['l5'].coords(),
+                                                                                    spine_points['rankle'].coords())),
             # Upper CC
             'L5 difference x': float(spine_points['l5'].x - gt_points['L5'].x),
             'L5 difference y': float(spine_points['l5'].y - gt_points['L5'].y),
@@ -417,6 +432,9 @@ def update_statistics(statistics: dict, img_name: str, pose_type : str, spine_po
             'Furthest difference y': float(spine_points['furthest'].y - gt_points.get('FC', Keypoint('FC', 0, 0)).y),
             'C7 difference x': float(spine_points['c7'].x - gt_points['C7'].x),
             'C7 difference y': float(spine_points['c7'].y - gt_points['C7'].y),
+            'Upper CC angle difference': float(gt_angles.get('UpperCC', 0) - calculate_pose_angle(spine_points['c7'].coords(),
+                                                                                    spine_points['furthest'].coords(),
+                                                                                    spine_points['l5'].coords()))
         }
 
 
