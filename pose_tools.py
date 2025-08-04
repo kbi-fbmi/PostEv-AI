@@ -270,7 +270,7 @@ def find_closest_point(seg_img: np.ndarray, point: np.ndarray, direction: float)
     return closest_pt
 
 
-def find_furthest_point(seg_img: np.ndarray, p1: np.ndarray, p2: np.ndarray, direction: float) -> np.ndarray | None:
+def find_furthest_point(seg_img: np.ndarray, p1: np.ndarray, p2: np.ndarray, direction: float) -> np.ndarray:
     """
     Finds the contour point on a segmented image that is furthest from a line segment,
     constrained to one side of the line and between the line's endpoints.
@@ -286,9 +286,9 @@ def find_furthest_point(seg_img: np.ndarray, p1: np.ndarray, p2: np.ndarray, dir
                            e.g., < 0 for right/above, > 0 for left/below.
 
     Returns:
-        np.ndarray | None: The [x, y] coordinates of the furthest contour point
-                           that meets the criteria. Returns None if no suitable
-                           point is found.
+        np.ndarray: The [x, y] coordinates of the furthest contour point
+                           that meets the criteria. Returns the midpoint of p1 and p2
+                           if no suitable point is found.
     """
     # Create a binary mask from the green segmentation
     lower_green = np.array([0, 254, 0])
@@ -334,7 +334,7 @@ def find_furthest_point(seg_img: np.ndarray, p1: np.ndarray, p2: np.ndarray, dir
     
     if candidate_points.size == 0:
         # Return None if no points satisfy both conditions
-        return None
+        return (p1 + p2) / 2  # Return the midpoint of p1 and p2 as a fallback
 
     # Calculate the perpendicular distance for the candidate points only
     candidate_cross_products = cross_products[final_mask]
@@ -349,7 +349,7 @@ def find_furthest_point(seg_img: np.ndarray, p1: np.ndarray, p2: np.ndarray, dir
     return furthest_pt
 
 
-# --- STATISTICS
+# --- STATISTICS ---
 def update_statistics(statistics: dict, img_name: str, pose_type : str, spine_points : dict, gt_points : dict, gt_angles : dict) -> None:
     '''Updates the statistics dictionary with the given image data.
 
@@ -467,3 +467,4 @@ def find_green_points(img: np.ndarray) -> np.ndarray:
         results.sort(key=lambda p: p[1])
 
     return np.array(results)
+

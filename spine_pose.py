@@ -30,7 +30,8 @@ from utils import (
     rename_file,
     rename_file_path,
     read_file_name_last_char,
-    load_pose_json
+    load_pose_json,
+    generate_app_json
 )
 from constants import (
     MODEL_FACE_PATH,
@@ -41,7 +42,7 @@ from constants import (
 )
 from image_tools import (
     segment_human_pixels,
-    enlrage_box,
+    enlarge_box,
     polygon_opening,
     blur_faces
 )
@@ -115,6 +116,15 @@ if __name__ == "__main__":
     for i, img_path in enumerate(image_paths, 1):
         print(f'\n[{i}/{len(image_paths)}] Processing: {img_path.name}')
         
+        # Reset spine points and angles
+        spine_points = {}
+        calculated_angles = {}
+
+        if ground_truth_mode:
+            # Reset gt points and angles
+            gt_points = {}
+            gt_angles = {}
+
         # Determine the output path by replicating the source structure
         relative_path = img_path.relative_to(input_dir)
         output_path = output_dir / relative_path
@@ -122,6 +132,13 @@ if __name__ == "__main__":
         # Create the output directory if it doesn't exist
         output_path.parent.mkdir(parents=True, exist_ok=True)
 
+        # JSON output path
+        output_json_path = output_path.with_suffix('.json')
+        if output_json_path.exists():
+            # Skip if JSON already exists
+            print(f'Info: JSON already exists for {img_path.name}. Skipping image processing.')
+            continue
+        
         # Read the image
         img = cv2.imread(str(img_path))
         if img is None:
@@ -138,7 +155,7 @@ if __name__ == "__main__":
                 print(f'Debug: Loading ground truth from: {json_path}')
                 gt_points, gt_angles = load_pose_json(json_path)
 
-        # Get the spine points
+        # Get the new spine points        
         spine_points = get_spine_points(img)
 
         # Set the pose type
@@ -214,8 +231,6 @@ if __name__ == "__main__":
             if ground_truth_mode:
                 print(f'Debug: totalCC: {img1_ang} upperCC: {img2_ang} gt: {gt_angles}')
 
-            cv2.imwrite(rename_file_path(output_path, '_TotalCC'), img1)
-            cv2.imwrite(rename_file_path(output_path, '_UpperCC'), img2)
         # Front
         elif is_front:
             # Save pose angle images for front pose
@@ -224,8 +239,6 @@ if __name__ == "__main__":
             if ground_truth_mode:
                 print(f'Debug: pisa: {img1_ang} gt: {gt_angles}')
 
-            cv2.imwrite(rename_file_path(output_path, '_Pisa'), img1)
-
         # Back
         elif not is_front:
             # Save pose angle images for back pose
@@ -233,12 +246,25 @@ if __name__ == "__main__":
             # Back
             if ground_truth_mode:
                 print(f'Debug: back: {img1_ang} gt: {gt_angles}')
-
-            cv2.imwrite(rename_file_path(output_path, '_Back'), img1)
         
         if ground_truth_mode:
             # Update statistics
             update_statistics(statistics, img_path.name, pose_type, spine_points,gt_points, gt_angles)
+
+        # Generate JSON
+
+        calculated_angles = {
+            'pisa': img1_ang if (not is_side and is_front) else None,
+            'totalCC': img1_ang if is_side else None,
+            'upperCC': img2_ang if is_side else None,
+            'back': img1_ang if (not is_side and not is_front) else None
+        }
+        cv2.imwrite(output_path, img)
+        if generate_app_json(img_path, pose_type,spine_points, calculated_angles, output_json_path):
+            print(f'Info: Generated JSON at: {output_json_path}')
+        else:
+            print(f'Warning: Failed to generate JSON for {img_path.name}. Skipping JSON generation.')
+
 
     if ground_truth_mode:
         # Save statistics
