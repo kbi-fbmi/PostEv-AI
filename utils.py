@@ -205,7 +205,7 @@ def generate_app_json(
     # 1. Update file paths
     template["filename"] = image_path.name
     template["angle"]["filename"] = image_path.name
-    template["originalPath"] = str(image_path)
+    #template["originalPath"] = image_path.name
 
     # 2. Update points based on pose type
     # Left
