@@ -8,7 +8,7 @@ This module is intended for reusable code such as:
 '''
 # --- IMPORTS ---
 import numpy as np
-from argparse import ArgumentParser
+from argparse import ArgumentParser, Namespace
 from pathlib import Path
 import json
 # --- LOCAL IMPORTS ---
