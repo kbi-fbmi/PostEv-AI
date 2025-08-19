@@ -6,7 +6,7 @@ from argparse import ArgumentParser
 import sys
 import shutil
 
-def zip_and_delete_folders(directory: Path, remove: bool = False):
+def zip_and_delete_folders(directory: Path, remove: bool = False) -> None:
     """
     Finds all folders in a given directory, zips each one individually.
     Optionally deletes the original folder after a successful zip.

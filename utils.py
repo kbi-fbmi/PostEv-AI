@@ -16,7 +16,7 @@ from keypoints import Keypoint, Keypoints
 
 
 # --- FUNCTIONS ---
-def load_args() -> ArgumentParser.parse_args:
+def load_args() -> Namespace:
     '''Loads and parses command-line arguments for input and output directories.
 
     Args:
@@ -25,7 +25,7 @@ def load_args() -> ArgumentParser.parse_args:
     Returns:
         argparse.Namespace: An object containing the parsed command-line arguments.
     '''
-    parser = ArgumentParser(description="Recursively find and blur faces in images.")
+    parser = ArgumentParser(description="posecheckpd tools: facial blurring and spine pose processing.")
     parser.add_argument(
         '-i',
         '--input',
@@ -42,9 +42,10 @@ def load_args() -> ArgumentParser.parse_args:
     )
     parser.add_argument(
         '-gt',
-        '--ground-truth',
-        type=bool,
-        help='Enable ground truth mode to compare with GT data.',
+        '--ground-truth-mode',
+        action='store_true',
+        dest='ground_truth',
+        help='Enable ground truth mode to compare with ground truth JSON annotations',
         required=False,
         default=False
     )
@@ -86,7 +87,7 @@ def rename_file_path(file_path: str | Path, file_addition: str) -> str:
 
 
 def read_file_name_last_char(file_name: str) -> str:
-    '''Returns the last letter of the file name (before the suffix).
+    '''Returns the last letter of the file name (before the suffix), used as the pose code (F, B, L, R).
 
     Args:
         file_name (str): The name of the file.
@@ -98,14 +99,14 @@ def read_file_name_last_char(file_name: str) -> str:
     return p.stem[-1]
 
 
-def load_pose_json(json_path: str | Path) -> tuple[dict, dict]:
+def load_pose_json(json_path: str | Path) -> tuple[dict[str, Keypoint], dict[str, float]]:
     '''Loads pose data from a JSON file and extracts points and angles.
     Args:
         json_path (str | Path): The path to the JSON file containing pose data.
     Returns:
-        tuple: A tuple containing:
-            - points (dict): A dictionary of keypoints with their coordinates and scores.
-            - angles (dict): A dictionary of angles with their values.
+        tuple:
+            - points (dict[str, Keypoint]): Keypoints by name with approximate score placeholder.
+            - angles (dict[str, float]): Angle values by angle type.
     '''
     with open(json_path, 'r') as f:
         data = json.load(f)
@@ -136,20 +137,22 @@ def load_pose_json(json_path: str | Path) -> tuple[dict, dict]:
     return points, angles
 
 def generate_app_json(
-    image_path: Path,
-    pose_type: str,
-    spine_points: dict,
-    calculated_angles: dict,
-    output_json_path: Path
-) -> bool:
+     image_path: Path,
+     pose_type: str,
+    spine_points: dict[str, Keypoint],
+    calculated_angles: dict[str, float],
+     output_json_path: Path
+ ) -> bool:
     """
     Generates a JSON file compatible with the web app from pose estimation results.
-
     Args:
         image_path (Path): Path to the original image.
-        spine_points (dict): Dictionary of detected Keypoint objects.
-        calculated_angles (dict): Dictionary of calculated angles.
+        pose_type (str): One of {'F','B','L','R'} indicating standardized pose.
+        spine_points (dict[str, Keypoint]): Detected or derived keypoints used by the app.
+        calculated_angles (dict[str, float]): Calculated angles keyed by angle type name.
         output_json_path (Path): Path to save the generated JSON file.
+    Returns:
+        bool: True if the JSON file was generated successfully, False otherwise.
     """
     retVal = False
     # Complete template based on a example.json

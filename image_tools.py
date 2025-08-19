@@ -115,16 +115,16 @@ def polygon_opening(
 
 
 def blur_faces(img: np.ndarray,
-               model_face: YOLO,
-               model_human: YOLO,
-               confidence_face: float = CONFIDENCE_FACE,
-               confidence_human: float = CONFIDENCE_HUMAN,
-               enlarge_x: float = ENLARGE_WIDTH,
-               enlarge_y: float = ENLARGE_HEIGHT,
-               blur_std_dev: int = BLUR_STD_DEV,
-               feathering: float = FEATHERING,
-               feather_std_dev: int = FEATHER_STD_DEV
-               ) -> tuple[np.ndarray, int]:
+                model_face: YOLO,
+                model_human: YOLO,
+                confidence_face: float = CONFIDENCE_FACE,
+                confidence_human: float = CONFIDENCE_HUMAN,
+                enlarge_x: float = ENLARGE_WIDTH,
+                enlarge_y: float = ENLARGE_HEIGHT,
+                blur_std_dev: int = BLUR_STD_DEV,
+                feathering: float = FEATHERING,
+                feather_std_dev: int = FEATHER_STD_DEV
+                ) -> tuple[np.ndarray, int]:
     '''Detects faces in an image and applies a smoothly feathered Gaussian blur.
 
     Args:
@@ -133,14 +133,14 @@ def blur_faces(img: np.ndarray,
         model_human (YOLO): The YOLO human segmentation model.
         confidence_face (float): Confidence threshold for face detection.
         confidence_human (float): Confidence threshold for human segmentation.
-        enlarge (float): Amount to enlarge the bounding box around detected faces.
+        enlarge_x (float): Horizontal enlargement factor for the face bounding box.
+        enlarge_y (float): Vertical enlargement factor for the face bounding box.
         blur_std_dev (int): Standard deviation for the Gaussian blur.
-        feathering (float): Amount of feathering to apply to the blur mask.
-        feather_std_dev (int): Standard deviation for the feathered mask.
-
+        feathering (float): Elliptical mask scale factor relative to the enlarged face box.
+        feather_std_dev (int): Standard deviation for feathering the mask edges.
+    
     Returns:
-        tuple[np.ndarray, int]: A tuple containing the (potentially) blurred image
-                                 and an int indicating how many faces were blurred.
+        tuple[np.ndarray, int]: (blurred image, number of faces blurred)
     '''
     img_out = img.copy()
     results = model_face(img, confidence_face, verbose=False)

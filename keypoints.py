@@ -35,14 +35,14 @@ class Keypoint:
 
         
 class Keypoints(Keypoint):  
-    '''A class representing all valuable keypoints in a pose estimation model.'''
-
-    def __init__(self, keypoints : np.ndarray, scores : np.ndarray):
-        self.keypoints : np.ndarray = keypoints
-        self.scores : np.ndarray = scores
-        self.keypoints_dict = {}
+    '''Container for valuable keypoints produced by the SpinePose model and derived points.'''
+ 
+    def __init__(self, keypoints: np.ndarray, scores: np.ndarray):
+         self.keypoints : np.ndarray = keypoints
+         self.scores : np.ndarray = scores
+         self.keypoints_dict = {}
         
-    def init_keypoint_dict(self) -> dict:
+    def init_keypoint_dict(self) -> dict[str, Keypoint]:
         '''Returns a dictionary representation of the default keypoints.'''
         # Initialize a dictionary to hold most valuable keypoints (from spinepose.metainfo metainfo)
         self.keypoints_dict = {
@@ -96,4 +96,4 @@ class Keypoints(Keypoint):
 
 
 
-    
+

@@ -143,35 +143,40 @@ def get_segmented_human_img(img: np.ndarray, model: YOLO, confidence: float) -> 
     return img_out
 
 
-def get_human_points(img: np.ndarray, model: YOLO, confidence: float) -> np.ndarray:
-    '''Segments the human pixels in the image.
-
-    Args:
-        img (np.ndarray): The input image for human segmentation.
-        model (YOLO): The YOLO model for human segmentation.
-        confidence (float): The confidence threshold for human detection.
-
-    Returns:
-        np.ndarray: The polygon aproximation containing the segmented human.
-    '''
+def get_human_points(img: np.ndarray, model: YOLO, confidence: float) -> np.ndarray | None:
+    '''Segments the human pixels in the image and returns a polygon approximation.
+ 
+     Args:
+         img (np.ndarray): The input image for human segmentation.
+         model (YOLO): The YOLO model for human segmentation.
+         confidence (float): The confidence threshold for human detection.
+ 
+     Returns:
+-        np.ndarray: The polygon aproximation containing the segmented human.
++        np.ndarray | None: Polygon approximation (Nx2) of the segmented human, or None if not found.
+     '''
     img_out = img.copy()
     results = model(img_out, conf=confidence, verbose=False)
+    points = None
     for r in results:
+        if getattr(r, "masks", None) is None or getattr(r.masks, "xy", None) is None:
+            continue
         for mask in r.masks.xy:
             points = np.int32([mask])
-
+            break
     return points
 
 
-def confirm_side_pose(spine_points: dict) -> bool:
-    '''Recieve a confirmation that given image contains a human posing sideways.
-
-    Args:
-        spine_points (dict)
-    
-    Returns:
-        bool: True if a side pose detected, False otherwise.
-    '''
+def confirm_side_pose(spine_points: dict[str, 'Keypoint']) -> bool:
+    '''Receive a confirmation that the image contains a human posing sideways.
+ 
+     Args:
+-        spine_points (dict)
++        spine_points (dict[str, Keypoint]): Detected/derived keypoints.
+     
+     Returns:
+         bool: True if a side pose detected, False otherwise.
+     '''
     # Confirmation
     side_pose = False
 
