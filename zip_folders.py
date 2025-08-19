@@ -6,12 +6,14 @@ from argparse import ArgumentParser
 import sys
 import shutil
 
-def zip_and_delete_folders(directory: Path):
+def zip_and_delete_folders(directory: Path, remove: bool = False):
     """
-    Finds all folders in a given directory, zips each one individually, and then deletes the original folder.
+    Finds all folders in a given directory, zips each one individually.
+    Optionally deletes the original folder after a successful zip.
 
     Args:
         directory (Path): The target directory to search for folders.
+        remove (bool): If True, delete each original folder after zipping.
     """
     # Use glob to find all directories in the target directory
     all_folders = [p for p in directory.glob('*') if p.is_dir()]
@@ -39,21 +41,24 @@ def zip_and_delete_folders(directory: Path):
                         # e.g., 'image.png' instead of 'my_folder/image.png'
                         arcname = file_path.relative_to(folder)
                         zf.write(file_path, arcname=arcname)
-            
-            # If zipping was successful, delete the original folder
-            print(f"Info: Successfully created zip. Deleting original folder '{folder.name}'...")
-            shutil.rmtree(folder)
-            print('Info: Done')
+
+            if remove:
+                # If zipping was successful and --remove is set, delete the original folder
+                print(f"Info: Successfully created zip. Deleting original folder '{folder.name}'...")
+                shutil.rmtree(folder)
+                print('Info: Done')
+            else:
+                print("Info: Successfully created zip. Original folder kept.")
 
         except Exception as e:
             print(f"Error: Processing {folder.name} failed: {e}")
             print("Info: The original folder was not deleted due to the error.")
-    
+
     print(f"\nInfo: All processing complete. ZIP files are saved in {directory}.")
 
 if __name__ == "__main__":
     parser = ArgumentParser(
-        description="A utility to find all folders in a directory, zip each one individually, and then delete the original."
+        description="A utility to find all folders in a directory, zip each one individually, and optionally delete the original."
     )
     parser.add_argument(
         "-d", "--directory",
@@ -61,10 +66,15 @@ if __name__ == "__main__":
         required=True,
         help="The directory containing the folders to be zipped (e.g., your output folder)."
     )
+    parser.add_argument(
+        "--remove",
+        action="store_true",
+        help="Delete each original folder after a successful zip."
+    )
     args = parser.parse_args()
 
     if not args.directory.is_dir():
         print(f"Error: The specified path '{args.directory}' is not a valid directory.")
         sys.exit(1)
 
-    zip_and_delete_folders(args.directory)
+    zip_and_delete_folders(args.directory, remove=args.remove)
