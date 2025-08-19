@@ -1,5 +1,6 @@
 input/
 output/
 __pycache__/
-statistics*/
-notes.txt
+notes/
+custom_model/
+.venv/
