@@ -1,7 +1,0 @@
-input/
-output/
-__pycache__/
-notes/
-custom_model/
-.venv/
-.vscode/
