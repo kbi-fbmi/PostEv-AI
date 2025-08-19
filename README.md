@@ -1,1 +1,1 @@
-# Developing new CNN for accuracy imrovements
+# Developing new CNN/s for accuracy improvements

@@ -259,7 +259,7 @@ if __name__ == "__main__":
             'upperCC': img2_ang if is_side else None,
             'back': img1_ang if (not is_side and not is_front) else None
         }
-        cv2.imwrite(output_path, img)
+        cv2.imwrite(str(output_path.with_suffix('.jpg')), img)
         if generate_app_json(img_path, pose_type,spine_points, calculated_angles, output_json_path):
             print(f'Info: Generated JSON at: {output_json_path}')
         else:
