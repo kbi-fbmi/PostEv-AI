@@ -23,6 +23,7 @@ from pathlib import Path
 import sys
 import warnings
 import json
+import keras  # added
 
 # --- LOCAL IMPORTS ---
 from utils import (
@@ -68,6 +69,67 @@ from keypoints import Keypoint, Keypoints
 warnings.filterwarnings("ignore", category=UserWarning, message="Specified provider 'CUDAExecutionProvider' is not in available provider names.*")
 
 
+# --- CORRECTOR MODEL SETUP ---
+CORRECTOR_PATH = Path("./corrector.keras")
+
+# Same spec as retrain.py
+POSE_TARGETS = {
+    "F": ["Midpoint feet", "Symphysis", "Jugulum"],
+    "B": ["C1", "L5", "MA"],
+    "L": ["LM", "L5", "C7"],
+    "R": ["LM", "L5", "C7"],
+}
+GT_TO_SPINE = {
+    "Midpoint feet": "middle_toes",
+    "Symphysis": "symphysis",
+    "Jugulum": "jugulum",
+    "C1": "c7",
+    "L5": "l5",
+    "MA": "middle_ankles",
+    "C7": "c7",
+}
+INPUT_KEYS = [
+    "c7", "l5",
+    "lankle", "rankle",
+    "lshoulder", "rshoulder",
+    "lhip", "rhip",
+    "ltoe", "rtoe",
+    "middle_ankles", "middle_toes",
+    "symphysis", "jugulum",
+]
+POSE_ONEHOT = {"F": [1, 0, 0, 0], "B": [0, 1, 0, 0], "L": [0, 0, 1, 0], "R": [0, 0, 0, 1]}
+
+def _build_correction_input(spine_points: dict, w: int, h: int, pose_code: str) -> np.ndarray | None:
+    if pose_code not in POSE_ONEHOT:
+        return None
+    xs = []
+    for k in INPUT_KEYS:
+        if k not in spine_points:
+            return None
+        xy = spine_points[k].coords().astype(np.float32)
+        xy[0] /= float(w)
+        xy[1] /= float(h)
+        xs.append(xy)
+    xs = np.stack(xs, axis=0).reshape(-1)
+    pose_ohe = np.asarray(POSE_ONEHOT[pose_code], dtype=np.float32)
+    return np.concatenate([xs, pose_ohe], axis=0).astype(np.float32)
+
+def _apply_corrections(spine_points: dict, residuals: np.ndarray, w: int, h: int, pose_code: str) -> None:
+    if pose_code not in POSE_TARGETS:
+        return
+    res = residuals.reshape(3, 2)
+    for i, lbl in enumerate(POSE_TARGETS[pose_code]):
+        if lbl == "LM":
+            base_key = "lankle" if pose_code == "L" else "rankle"
+        else:
+            base_key = GT_TO_SPINE.get(lbl)
+        if base_key not in spine_points:
+            continue
+        dx = float(res[i, 0] * w)
+        dy = float(res[i, 1] * h)
+        spine_points[base_key].x += dx
+        spine_points[base_key].y += dy
+
 # --- MAIN FUNCTION ---
 if __name__ == "__main__":
     args = load_args()
@@ -79,6 +141,17 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"Error: Failed to load YOLO models. Ensure '{MODEL_FACE_PATH}' and '{MODEL_HUMAN_PATH}' exist. Details: {e}")
         sys.exit(1)
+
+    # Load optional correction model
+    corrector_model = None
+    if CORRECTOR_PATH.exists():
+        try:
+            corrector_model = keras.models.load_model(str(CORRECTOR_PATH))
+            print(f"Info: Loaded correction model from {CORRECTOR_PATH}")
+        except Exception as e:
+            print(f"Warning: Failed to load correction model: {e}. Continuing without it.")
+    else:
+        print("Info: No correction model found. Continuing without corrections.")
 
     # Validate input and output directories
     input_dir = args.input
@@ -178,7 +251,7 @@ if __name__ == "__main__":
                 print('Info: Confirmed left side pose')
             else: 
                 print("Warning: Did not confirm left side pose. Skipping this image.")
-                continue  # Skip if not confirmed left side pose
+                continue
         # Right side
         elif pose_type == 'R':
             print('Info: Expecting right side pose')
@@ -188,12 +261,22 @@ if __name__ == "__main__":
                 print('Info: Confirmed right side pose')
             else:
                 print("Warning: Did not confirm right side pose. Skipping this image.")
-                continue # Skip if not confirmed right side pose
-        # Unrecognized pose type
+                continue
         else:
             print(f'Warning: Unrecognized pose type "{pose_type}" in file name. Skipping this image.')
-            continue  # Skip if pose type is not recognized
-        
+            continue
+
+        # Apply correction before angle calculations
+        if corrector_model is not None:
+            h, w = img.shape[:2]
+            feats = _build_correction_input(spine_points, w, h, pose_type)
+            if feats is not None:
+                residuals = corrector_model.predict(feats[None, ...], verbose=0)[0]
+                _apply_corrections(spine_points, residuals, w, h, pose_type)
+                print("Info: Applied correction model deltas.")
+            else:
+                print("Warning: Missing inputs for correction model; skipped.")
+
         if is_side:
             segmented_human = get_segmented_human_img(img, model_human, CONFIDENCE_HUMAN)
             # Find the closest contour points
