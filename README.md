@@ -150,3 +150,14 @@ python spine_pose.py -i /home/user/project/my_input_folder -o /home/user/project
 * When using `--ground-truth-mode` each image should have a corresponding `.json` file with ground truth keypoints and angles for full statistics.
 * Pose type is inferred from the last character of the image file name (e.g., `F` for front, `B` for back, `L` for left, `R` for right).
 * For side poses, the tool validates orientation using anatomical ratios and feet
+
+
+# Zipping folders
+
+A script `zip_folders.py` was included to help zip output folders in bulk.
+
+## Usage
+```bash
+python zip_folders.py -d <input_directory_path>
+# Use this flag to remove original unzipped folders
+python zip_folders.py -d <input_directory_path> --remove
