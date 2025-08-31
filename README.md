@@ -50,6 +50,23 @@ Before running the script, ensure you have the following installed:
 
     **Important:** Ensure the downloaded `.pt` files are named exactly `yolov11l-face.pt` and `yolo11x-seg.pt` and are placed in the same directory as `facial_blur.py`.
 
+
+## Modules
+These modules are meant as support libraries containing support functions and constants.
+
+They consist of:
+- `constants.py`: Contains constant values and configuration settings used throughout the project.
+- `utils.py`: Provides utility functions for image processing, file handling, and other common tasks.
+- `image_tools.py`: Contains functions specifically for image manipulation and analysis.
+- `pose_tools.py`: Includes functions for pose estimation and analysis.
+
+## Scripts
+These scripts are the main entry points for using the tools provided in this repository.
+
+They consist of:
+- `facial_blur.py`: The script for anonymizing faces in images.
+- `spine_pose.py`: The script for estimating human spine pose from images.
+
 ## Usage
 
 Run the script from your terminal, providing the input and output directories.
