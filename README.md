@@ -1,58 +1,52 @@
-# Facial Blur for Privacy
+# POSECHECKPD
 
-This repository contains a Python tool designed to anonymize faces in images by applying a smoothly feathered Gaussian blur and other methods. A key feature is its ability to retain the human contour (using a separate segmentation model) for potential further analysis or applications that require knowledge of human presence without revealing identity.
+# 1. Introduction
+This project was developed as part of the research activities at CIIRC, CTU in Prague.
 
-## Features
+The primary focus of this repository is to provide tools for facial anonymization and human spine pose estimation using deep learning.
 
-* **YOLO-based Face Detection:** Utilizes a pre-trained YOLOv11 model to accurately detect faces within images.
-* **Smooth Feathered Blur:** Applies a Gaussian blur with a sophisticated feathering effect, creating a seamless blend between the blurred face and the surrounding unblurred areas.
-* **Human Segmentation:** Employs a YOLOv11 segmentation model to identify the precise human outline within the detected face bounding box, allowing for highly targeted anonymization.
-* **Privacy-Focused:** Designed to protect individual privacy by blurring identifiable facial features.
-* **Batch Processing:** Processes all images within a specified input directory and saves the results to an output directory.
+The two main features include a facial blur tool for privacy and a spine pose estimator for posture analysis.
 
-## Requirements
+Further the repository includes support modules and scripts.
 
-Before running the script, ensure you have the following installed:
+# 2. Managing
+This repository is managed using Git and is hosted on GitLab [here](https://gitlab.ciirc.cvut.cz/rop-main/projects/posecheckpd).
 
-* **Python 3.11+**
-* **Libraries:**
-    * `numpy`
-    * `opencv-python`
-    * `ultralytics`
-    * `pathlib`
+It is recommended to clone the repository, using the following commands:
 
-* **Pre-trained YOLO Models:**
-    * `yolov11l-face.pt` (for face detection)
-    * `yolo11x-seg.pt` (for human segmentation)
+```bash
+# Using SSH
+git clone git@gitlab.ciirc.cvut.cz:rop/projects/posecheckpd.git
+# Using HTTPS
+git clone https://gitlab.ciirc.cvut.cz/rop-main/projects/posecheckpd.git
+```
 
-## Installation
+# 3. Requirements
+For the best experience, it is recommended to use [uv](https://docs.astral.sh/uv/getting-started/) Python package manager with a virtual environment.
 
-1.  **Clone the repository (or save the script):**
-    If this is part of a larger project, clone it. Otherwise, simply save the provided Python code as `facial_blur.py`.
+After correct installation, you should be able to synchronize the repository's dependencies from the `uv.lock` file using:
 
-    ```bash
-    # When cloning
-    git clone https://gitlab.ciirc.cvut.cz/rop-main/projects/posecheckpd.git
-    cd posecheckpd
-    ```
+```bash
+uv sync
+```
+**Note:** requires python 3.11+
 
-2.  **Install Python dependencies:**
+# 4. Structure
+It is recommended to keep the original structure of the repository.
 
-    ```bash
-    pip install numpy opencv-python ultralytics pathlib
-    ```
+The repository contains two pretrained YOLOv11 models that are required for the facial blur and spine pose estimation scripts.
 
-3.  **Download Pre-trained YOLO Models:**
-    The script relies on specific pre-trained YOLOv11 models. Download them and place them in the **same directory** as the `facial_blur.py` script.
+The pretrained models must be in the same directory as the scripts.
 
-    * `yolov11l-face.pt`: [Download Link (YOLO-Face GitHub - `dev` branch for YOLOv11l)](https://github.com/akanametov/yolo-face/releases/download/v0.0.0/yolov11l-face.pt)
-    * `yolo11x-seg.pt`: [Download Link (Ultralytics GitHub - `yolo11x-seg.pt`)](https://github.com/ultralytics/assets/releases/download/v8.3.0/yolo11x-seg.pt)
+**To download the pretrained models separately:**
 
-    **Important:** Ensure the downloaded `.pt` files are named exactly `yolov11l-face.pt` and `yolo11x-seg.pt` and are placed in the same directory as `facial_blur.py`.
+* `yolov11l-face.pt`: [Download Link](https://github.com/akanametov/yolo-face/releases/download/v0.0.0/yolov11l-face.pt)
+* `yolo11x-seg.pt`: [Download Link](https://github.com/ultralytics/assets/releases/download/v8.3.0/yolo11x-seg.pt)
 
+Do not change the names of the downloaded files.
 
-## Modules
-These modules are meant as support libraries containing support functions and constants.
+# 5. Modules
+These modules are meant as support libraries containing support functions and constants. Each module is well documented using docstrings and type hints.
 
 They consist of:
 - `constants.py`: Contains constant values and configuration settings used throughout the project.
@@ -60,121 +54,157 @@ They consist of:
 - `image_tools.py`: Contains functions specifically for image manipulation and analysis.
 - `pose_tools.py`: Includes functions for pose estimation and analysis.
 
-## Scripts
+# 6. Scripts
 These scripts are the main entry points for using the tools provided in this repository.
 
 They consist of:
 - `facial_blur.py`: The script for anonymizing faces in images.
 - `spine_pose.py`: The script for estimating human spine pose from images.
+- `zip_folders.py`: A utility script for zipping folders in bulk.
 
-## Usage
+# 7. Facial Blur
+This tool is designed to anonymize faces in images by applying a blur effect. It uses a pre-trained YOLOv11 model for face detection.
+![BlurredFaces](media/BlurredFaces.jpg)
+## 7.1 Features
+* Blurs faces in images to protect privacy.
+* Advanced blurring methods for better anonymization.
+* Batch processing of images in a directory.
+* Maintains input structure in the output directory.
 
-Run the script from your terminal, providing the input and output directories.
+## 7.2 Arguments
+* `-i` or `--input`: Path to the input directory containing images.
+* `-o` or `--output`: Path to the output directory where processed images will be saved.
 
-```bash
-python facial_blur.py -i <input_directory_path> -o <output_directory_path>
-```
-## Example
-```bash
-# Using relative paths
-python facial_blur.py -i ./my_input_folder -o ./my_output_folder
-
-# Using absolute paths
-python facial_blur.py -i /home/user/project/my_input_folder -o /home/user/project/my_output_folder
-```
-
-# Spine Pose Estimator
-
-This repository also includes a Python tool for estimating human spine pose from images using deep learning models. The tool extracts key anatomical landmarks and pose angles, enabling quantitative analysis of human posture for research, clinical, or sports applications.
-
-## Features
-
-* **SpinePose-based Keypoint Detection:** Uses a pre-trained SpinePose model to detect anatomical keypoints (e.g., C7, L5, ankles, hips, clavicles) on the human body.
-* **YOLO-based Human Segmentation:** Employs a YOLOv11 segmentation model to accurately segment the human figure, improving keypoint localization and pose analysis.
-* **Automatic Pose Classification:** Determines pose type (front, back, left, right) from image file names and validates side poses using anatomical ratios.
-* **Angle Calculation:** Computes clinically relevant angles (e.g., TotalCC, UpperCC, Pisa, Back) using detected keypoints and ground truth data from paired JSON files.
-* **Batch Processing:** Recursively processes all images in the input directory, mirroring the directory structure in the output.
-* **Statistics Export:** Automatically generates a JSON file with pose statistics for all processed images.
-
-## Requirements
-
-Before running the script, ensure you have the following installed:
-
-* **Python 3.11+**
-* **Libraries:**
-    * `numpy`
-    * `opencv-python`
-    * `ultralytics`
-    * `spinepose`
-    * `pathlib`
-
-* **Pre-trained Models:**
-    * `yolov11l-face.pt` (for face detection, optional)
-    * `yolo11x-seg.pt` (for human segmentation)
-    * SpinePose model (included via `spinepose` Python package)
-
-## Installation
-
-1. **Clone the repository (or save the script):**
-    ```bash
-    git clone https://gitlab.ciirc.cvut.cz/rop-main/projects/posecheckpd.git
-    cd posecheckpd
-    ```
-
-2. **Install Python dependencies:**
-    ```bash
-    pip install numpy opencv-python ultralytics spinepose pathlib
-    ```
-
-3. **Download Pre-trained YOLO Models:**
-    Place `yolov11l-face.pt` and `yolo11x-seg.pt` in the repository root (or update paths in `constants.py`).
-
-## Usage
-
+## 7.3 Usage
 Run the script from your terminal, providing the input and output directories:
-
 ```bash
-# When running on just images use:
-python spine_pose.py -i <input_directory_path> -o <output_directory_path>
-
-# When running on annotated data use:
-python spine_pose.py -i <input_directory_path> -o <output_directory_path> --ground-truth-mode true
-
-# Or use:
-python spine_pose.py -i <input_directory_path> -o <output_directory_path> -gt true
+uv run python facial_blur.py -i <input_directory_path> -o <output_directory_path>
 ```
-
-## Example
-
+## 7.4 Example
 ```bash
 # Using relative paths
-python spine_pose.py -i ./my_input_folder -o ./my_output_folder
+uv run python facial_blur.py -i ./my_input_folder -o ./my_output_folder
 
 # Using absolute paths
-python spine_pose.py -i /home/user/project/my_input_folder -o /home/user/project/my_output_folder
+uv run python facial_blur.py -i /home/user/project/my_input_folder -o /home/user/project/my_output_folder
+```
+## 7.5 Output
 
-# Using ground truth mode with annotated data
-python spine_pose.py -i /home/user/project/my_input_folder -o /home/user/project/my_output_folder --ground-truth-mode true 
+Processed images are saved in the output directory, mirroring the input structure, with faces blurred.
+## 7.6 Notes
+* The script processes all images in the input directory and its subdirectories.
+
+# 8. Spine Pose Estimator
+This tool estimates human spine keypoints and pose angles from images using a pre-trained SpinePose model and a YOLOv11 human segmentation model. It exports JSONs containing the imortant metrics.
+![SpinePose](media/SpinePose.JPG)
+
+## 8.1 Features
+* SpinePose-based keypoint detection (e.g., C7, L5, hips, ankles).
+* YOLO-based human segmentation for improved localization.
+* Supports standardized poses: Front (F), Back (B), Left (L), Right (R).
+* Computes clinically relevant angles (e.g., TotalCC, UpperCC, Pisa).
+* Batch processing of images in a directory.
+* Maintains input structure in the output directory.
+
+## 8.2 Arguments
+* `-i` or `--input`: Path to the input directory containing images.
+* `-o` or `--output`: Path to the output directory where results will be saved.
+* `--ground-truth-mode`: Enable comparison against ground-truth JSONs and export statistics.
+
+## 8.3 Usage
+Run the script from your terminal, providing the input and output directories:
+```bash
+uv run python spine_pose.py -i <input_directory_path> -o <output_directory_path>
 ```
 
-## Output
+## 8.4 Example
+```bash
+# Using relative paths
+uv run python spine_pose.py -i ./my_input_folder -o ./my_output_folder
+
+# Using absolute paths
+uv run python spine_pose.py -i /home/user/project/my_input_folder -o /home/user/project/my_output_folder
+
+# With ground-truth comparison and statistics
+uv run python spine_pose.py -i ./my_input_folder -o ./my_output_folder --ground-truth-mode
+```
+
+## 8.5 Output
 
 * **Processed Images:** Saved in the output directory, mirroring the input structure, with pose angles visualized.
 * **Statistics:** If running on annotated data with flag `--ground-truth-mode` or `-gt` a `statistics.json` file is generated in the working directory, containing pose metrics for all images.
 
-## Notes
+## 8.6 Notes
 
 * When using `--ground-truth-mode` each image should have a corresponding `.json` file with ground truth keypoints and angles for full statistics.
 * Pose type is inferred from the last character of the image file name (e.g., `F` for front, `B` for back, `L` for left, `R` for right).
-* For side poses, the tool validates orientation using anatomical ratios and feet
+* For side poses, the tool validates orientation using anatomical ratios and feet placement.
+* If a `corrector.keras` model is present, it is auto‑loaded and applied before angle calculations.
 
+# 9. Zipping folders
+This utility zips each immediate subfolder inside a given directory into its own ZIP archive. It recursively includes all files within each subfolder and can optionally remove the original folders after successful zipping.
 
-# Zipping folders
+## 9.1 Features
+* Creates one ZIP per subfolder (e.g., MyFolder -> MyFolder.zip).
+* Recursively includes all nested files and directories.
+* Optional removal of original folders after successful zipping.
+* Skips deletion on error; prints clear progress and error messages.
+* Produces ZIPs compatible with Windows, macOS, and Linux.
 
-A script `zip_folders.py` was included to help zip output folders in bulk.
+## 9.2 Arguments
+* `-d` or `--directory`: Path to the directory containing subfolders to zip.
+* `--remove`: Delete each original folder after a successful zip.
 
-## Usage
+## 9.3 Usage
+Run the script from your terminal, providing the directory containing the folders to zip:
 ```bash
-python zip_folders.py -d <input_directory_path>
+python zip_folders.py -d <directory_with_subfolders>
 # Use this flag to remove original unzipped folders
-python zip_folders.py -d <input_directory_path> --remove
+python zip_folders.py -d <directory_with_subfolders> --remove
+```
+
+## 9.4 Example
+```bash
+# Using relative paths
+python zip_folders.py -d ./output/name_fix_out
+python zip_folders.py -d ./output/name_fix_out --remove
+
+# Using absolute paths
+python zip_folders.py -d /home/user/project/output/name_fix_out
+python zip_folders.py -d /home/user/project/output/name_fix_out --remove
+```
+
+## 9.5 Output
+Outputs the folders as ZIP files in the same parent directory.
+
+## 9.6 Notes
+* Only the immediate subfolders of the provided directory are zipped; files directly inside the directory are ignored.
+* ZIP files are saved alongside their source folders (same parent directory).
+* Path entries inside ZIPs use forward slashes per the ZIP spec, ensuring cross‑platform compatibility.
+
+# 10. PostEv App Integration
+This repository can export outputs compatible with the [PostEv App](https://kbi-db.fbmi.cvut.cz:8001/).
+
+## 10.1 Image JSON
+* For each input image, a JSON with keypoints and derived angles can be produced by using the `spine_pose.py` script.
+* The JSON structure follows the PostEv App specification.
+* Filenames: the JSON filename matches the image stem (e.g., `PD_XXX_M1F.jpg` → `PD_XXX_M1F.json`).
+* Pose code: inferred from the last character of the image filename (`F/B/L/R`).
+
+## 10.2 Folder ZIP
+* Further the generated JSONs with the respective images can be zipped using the `zip_folders.py`.
+
+## 10.3 App Import
+* These zipped folders can then be imported into the app using the `Import` button
+* **Note:** To import a new folder, the PostEv app tab must be refreshed
+![PostEv](media/PostEv.png)
+
+# 11. Roadmap and Future Work
+* **Correction model** (Started work in dev branch)
+  - Expand target label coverage; unify mappings between GT labels and SpinePose keys.
+  - Add data augmentation and simple image features (crop embeddings) to improve robustness.
+* **Add image preproccessing**
+  - Cropping
+  - Correction
+* **Improve side‑pose validation**
+* **Embed into PostEv App**
